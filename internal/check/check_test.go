@@ -65,12 +65,12 @@ func document(t *testing.T, text string) *design.Document {
 func messages(t *testing.T, code, before, after string) []string {
 	t.Helper()
 
-	problems, err := Run(Versions{Old: document(t, before), New: document(t, after)},
+	report, err := Run(Versions{Old: document(t, before), New: document(t, after)},
 		[]File{{Path: "a.go", Content: []byte(code)}})
 	require.NoError(t, err)
 
 	found := []string{}
-	for _, p := range problems {
+	for _, p := range report.Problems {
 		found = append(found, p.Message)
 	}
 
@@ -90,9 +90,9 @@ func TestVersions_SRD001_T1(t *testing.T) {
 	assert.Equal(t, []string{"ADR-1, §2: no such section", form}, messages(t, code, "", after))
 	assert.Equal(t, []string{gone, gone, gone, gone, form}, messages(t, code, before, ""))
 
-	problems, err := Run(Versions{New: document(t, after)}, nil)
+	report, err := Run(Versions{New: document(t, after)}, nil)
 	require.NoError(t, err)
-	assert.Empty(t, problems)
+	assert.Empty(t, report)
 }
 
 func TestMessages_SRD001_T7(t *testing.T) {
@@ -224,9 +224,9 @@ func TestOrder_SRD001_T8(t *testing.T) {
 	}
 
 	for range 2 {
-		problems, err := Run(Versions{New: document(t, retries)}, files)
+		report, err := Run(Versions{New: document(t, retries)}, files)
 		require.NoError(t, err)
-		assert.Equal(t, want, problems)
+		assert.Equal(t, want, report.Problems)
 	}
 }
 

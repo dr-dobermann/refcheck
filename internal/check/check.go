@@ -1,13 +1,13 @@
 // Package check resolves the references of files to one design document
-// (SRD-001, FR-6).
+// and finds those that a change of the document affects (SRD-001, FR-6, FR-7).
 package check
 
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/dr-dobermann/refcheck/internal/design"
-	"github.com/dr-dobermann/refcheck/internal/reference"
 )
 
 // Versions are the versions of one document. One of them may be nil: a new
@@ -23,39 +23,35 @@ type File struct {
 	Content []byte
 }
 
-// Problem is a wrong reference.
-type Problem struct {
-	// Path is the path of the file.
-	Path string
-	// Message tells what is wrong (SRD-001, §5).
-	Message string
-	// Line is the line of the file, from 1.
-	Line int
-}
-
-// Run returns the wrong references to the document in the order of the files
-// and of their text. References to other documents are ignored.
-func Run(versions Versions, files []File) ([]Problem, error) {
+// Run checks the references of the files to the document. References to other
+// documents are ignored.
+func Run(versions Versions, files []File) (Report, error) {
 	if err := versions.validate(); err != nil {
-		return nil, fmt.Errorf("Run: invalid versions: %w", err)
+		return Report{}, fmt.Errorf("Run: invalid versions: %w", err)
 	}
 
-	var problems []Problem
+	c := checker{Versions: versions}
+
+	if versions.Old != nil && versions.New != nil {
+		if err := c.compare(); err != nil {
+			return Report{}, err
+		}
+	}
 
 	for i, file := range files {
 		if file.Path == "" {
-			return nil, fmt.Errorf("Run: empty path of file %d", i+1)
+			return Report{}, fmt.Errorf("Run: empty path of file %d", i+1)
 		}
 
-		found, err := versions.check(file)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", file.Path, err)
+		if err := c.check(file); err != nil {
+			return Report{}, fmt.Errorf("%s: %w", file.Path, err)
 		}
-
-		problems = append(problems, found...)
 	}
 
-	return problems, nil
+	// What affects no reference is not reported.
+	c.report.Groups = slices.DeleteFunc(c.groups, func(g Group) bool { return len(g.References) == 0 })
+
+	return c.report, nil
 }
 
 // validate tells what is wrong with the versions, or returns nil.
@@ -81,33 +77,6 @@ func (v Versions) id() string {
 	}
 
 	return v.Old.ID()
-}
-
-// check returns the wrong references of one file.
-func (v Versions) check(file File) ([]Problem, error) {
-	refs, err := reference.Find(file.Content, v.rowNames)
-	if err != nil {
-		return nil, err
-	}
-
-	var problems []Problem
-
-	for _, ref := range refs {
-		if ref.ID != v.id() {
-			continue
-		}
-
-		message, err := v.message(ref)
-		if err != nil {
-			return nil, err
-		}
-
-		if message != "" {
-			problems = append(problems, Problem{Path: file.Path, Line: ref.Line, Message: message})
-		}
-	}
-
-	return problems, nil
 }
 
 // rowNames returns the names of the rows of a section in both versions. With

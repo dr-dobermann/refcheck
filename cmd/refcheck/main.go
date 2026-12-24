@@ -23,8 +23,9 @@ const (
 
 const usage = `Usage: refcheck [-old <file>] [-new <file>] [--] [<file>...]
 
-Checks the references from the files to one design document and prints one line
-per wrong reference: path:line: message.
+Checks the references from the files to one design document. Prints one line per
+wrong reference, path:line: message. With both versions also prints every
+changed or removed point, its old and new text and the places that refer to it.
 
   -old <file>  the old version of the document
   -new <file>  the new version of the document; without it the document is
@@ -154,22 +155,16 @@ func (in input) check() (string, int, error) {
 		files = append(files, check.File{Path: path, Content: content})
 	}
 
-	problems, err := check.Run(versions, files)
+	report, err := check.Run(versions, files)
 	if err != nil {
 		return "", exitFailure, err
 	}
 
-	var b strings.Builder
-
-	for _, p := range problems {
-		_, _ = fmt.Fprintf(&b, "%s:%d: %s\n", p.Path, p.Line, p.Message)
+	if len(report.Problems) > 0 {
+		return report.String(), exitWrong, nil
 	}
 
-	if len(problems) > 0 {
-		return b.String(), exitWrong, nil
-	}
-
-	return "", exitCorrect, nil
+	return report.String(), exitCorrect, nil
 }
 
 // readDocument reads a version of the document. It returns nil if the version

@@ -40,8 +40,24 @@ const Limit = 3
 // Pause follows ADR-01 v.2, §1 and Log follows ADR-01, §1 and §2.
 func Pause() {}
 `
+	// exampleProblems are the lines without a comparison.
+	exampleProblems = `retry.go:7: ADR-01: a reference must not contain a version
+retry.go:7: ADR-01, §2: no such section
+`
 	exampleOutput = `retry.go:7: ADR-01: a reference must not contain a version
 retry.go:7: ADR-01, §2: no such section
+
+ADR-01, §1, item 2: changed
+- Retry at most 3 times.
++ Retry at most 5 times.
+  retry.go:3  const Limit
+  retry.go:7  func Pause
+
+ADR-01, §2: removed
+- ## 2. Log
+-
+- Every retry is logged.
+  retry.go:7  func Pause
 `
 )
 
@@ -147,13 +163,18 @@ func TestExample_SRD001_T8(t *testing.T) {
 
 func TestExitCodes_SRD001_T8(t *testing.T) {
 	example(t)
+	require.NoError(t, os.WriteFile("all.go", []byte("package a\n\nvar x = 1 // ADR-01"), 0o600))
 
 	for name, c := range map[string]struct {
 		stdout string
 		args   []string
 		code   int
 	}{
-		"correct":       {args: []string{"-new", "old.md", "new.md"}},
+		"correct": {args: []string{"-new", "old.md", "new.md"}},
+		"changes only": {
+			args:   []string{"-old", "old.md", "-new", "new.md", "all.go"},
+			stdout: "ADR-01: changed\n  all.go:3  var x\n",
+		},
 		"no files":      {args: []string{"-old", "old.md", "-new", "new.md"}},
 		"old only":      {args: []string{"-old", "old.md", "old.md"}, code: 1, stdout: "old.md:1: ADR-01: no such document\n"},
 		"old, no files": {args: []string{"-old", "old.md"}},
@@ -213,7 +234,7 @@ func TestMain_SRD001_T8(t *testing.T) {
 		args           []string
 		code           int
 	}{
-		{args: []string{"-new", "new.md", "retry.go"}, code: 1, stdout: exampleOutput},
+		{args: []string{"-new", "new.md", "retry.go"}, code: 1, stdout: exampleProblems},
 		{args: []string{"-h"}, stdout: usage},
 		{args: []string{"-x"}, code: 2, stderr: "refcheck: flag provided but not defined: -x\n\n" + usage},
 	} {
