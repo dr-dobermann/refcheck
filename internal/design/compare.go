@@ -49,7 +49,7 @@ type Difference struct {
 }
 
 // version is a version after an identifier (SRD-001, §3.3, items 1 and 3).
-var version = regexp.MustCompile(`((?:^|[^\pL\pN_-])` + IDPattern + `)` +
+var version = regexp.MustCompile(`((?:^|[^\pL\p{Nd}_-])` + IDPattern + `)` +
 	`(?:,?\s*\(` + number + `\)|,?\s*\(` + number + `|(?:,\s*|\s+)` + number + `)`)
 
 // number is a version without the text around it.

@@ -116,6 +116,7 @@ func TestCompareEqual_SRD001_T3(t *testing.T) {
 		"comma before a bracket":          {"See ADR-7, §3.", "See ADR-7, (v.2), §3."},
 		"comma, one bracket":              {"See ADR-7, (v.1, §3).", "See ADR-7, (v.2, §3)."},
 		"version at the start of an item": {"1. ADR-7 v.1.", "1. ADR-7 v.2."},
+		"character that is no digit":      {"½ADR-7 v.1", "½ADR-7 v.2"},
 		"version on a new line":           {"See ADR-7 v.1.", "See ADR-7\nv.2."},
 	} {
 		_, places := compare(t, "## 1. A\n\n"+c[0]+"\n", "## 1. A\n\n"+c[1]+"\n")

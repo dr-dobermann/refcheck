@@ -111,6 +111,7 @@ func TestIdentifier_SRD001_T5(t *testing.T) {
 	}
 
 	assert.Equal(t, []string{"ADR-1"}, find(t, "ADR-1"))
+	assert.Equal(t, []string{"ADR-1", "ADR-2"}, find(t, "½ADR-1 ADR-2½"))
 	assert.Equal(t, []string{"ADR-1.2", "SAD-3"}, find(t, "ADR-1.2./SAD-3."))
 }
 
