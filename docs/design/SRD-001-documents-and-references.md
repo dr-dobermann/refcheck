@@ -101,7 +101,7 @@ number    = digits , { "." , digits } ;
    | Text | Problem |
    | :--- | :--- |
    | Right after the identifier: an optional comma, spaces, an optional `(`, then `v`, an optional period and a digit, whatever follows it, as in `v.2`, `v.1.1`, `(v2` | Version |
-   | `-` or `–`, then an optional `§` and a digit, after a section or an item number | Range |
+   | `-` or `–`, then an optional `§` and a digit, after a section or an item number. Spaces may stand on both sides of the dash, but then only with `§`: in `§3 - 4 attempts` the text after the dash is an explanation | Range |
    | A comma or `and`, then a digit, after `item` with a number, as in `item 1, 2` and `item 1 and 2`, or after the last number of a list with `and`, as in `items 1 and 2, 3` | Item list |
    | `§` or `Appendix` and a letter after the identifier and spaces, without a comma | Missing comma |
 
@@ -148,7 +148,7 @@ The script works in the root of the repository, wherever it is started, so every
 
    A repository adds an exclusion with its reason in a comment: files with invented identifiers (in the repository of the utility `*_test.go`), generated files. The default has no list of formats: of the 223 references in `idp`, 46 stand outside Go files, and a list would lose such places without a word.
 2. The old versions are taken from the common ancestor of `HEAD` and the main branch, the new ones from the working copy: files that git tracks and files that it neither tracks nor ignores. If the ancestor has no documents directory, there are no old versions.
-3. The identifier of a document is taken from its first line that starts with `#`; a `.md` file without an `id` of §3.3 and a colon there is not a document and is skipped. Versions are matched by the identifier. Two new documents with one identifier are reported, and the script ends with the code 1 before it starts the utility. Two old documents with one identifier give no old version: which of them a reference meant is unknown.
+3. The identifier of a document is taken from its first line that starts with `#`; a `.md` file without an `id` of §3.3 and a colon there is not a document and is skipped. Versions are matched by the identifier. Two new documents with one identifier are reported, and the script ends with the code 1 before it starts the utility. Two old documents with one identifier give no old version, and stderr says so: which of them a reference meant is unknown.
 4. For every identifier the files of `code` that contain it are found by `git grep`, among the files that git tracks and those that it neither tracks nor ignores, without binary ones, and the utility is started with the versions that exist and these files. Without such files it is not started.
 5. The same files are searched for identifiers by the rule of §3.3, item 1. One that neither version of any document has is reported as `path:line:identifier: no such document` and gives the code 1.
 6. The exit code is the highest one of all runs and of items 3 and 5. A failed run of the utility is reported to stderr and does not stop the others. A failure of git or of the utility never counts as an empty result: the code is then at least 2.
@@ -204,7 +204,7 @@ Only `cmd/refcheck` reads files; the other packages take bytes and return values
 * A change of the header of a table is a change of the section, not of its rows.
 * A change of line breaks or indentation inside a block of code is not seen.
 * References in Markdown outside the documents directory, such as those of a README, are not checked and not shown.
-* A document whose first heading is not a line that starts with `#` is not found by the script, although the utility would accept it.
+* The script finds the identifier only in the first line that starts with `#`, and only without markup. A document with an underlined title, with such a line in a block of code before the title or with `# **ADR-01**: …` is accepted by the utility and unknown to the script, which then reports every reference to it.
 * A document that starts with a block of metadata between lines `---` is refused by the utility: Markdown reads the last line of the metadata as a heading. The script then ends with a failure.
 
 ### 4.5. Language of the Utility

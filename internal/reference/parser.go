@@ -324,17 +324,24 @@ func and(c cursor) (cursor, bool) {
 	return next.spaces()
 }
 
-// isRange tells whether a dash and a number follow a section or an item.
+// isRange tells whether a dash and a number follow a section or an item. With
+// spaces around the dash the number needs the sign "§": in "§3 - 4 attempts"
+// the text after the dash is an explanation.
 func isRange(c cursor) bool {
-	next, ok := c.literal("-")
+	dash := c.blanks()
+
+	next, ok := dash.literal("-")
 	if !ok {
-		if next, ok = c.literal("–"); !ok {
+		if next, ok = dash.literal("–"); !ok {
 			return false
 		}
 	}
 
-	next, _ = next.sign()
-	_, ok = next.digits()
+	number := next.blanks()
+	spaced := dash.pos > c.pos || number.pos > next.pos
 
-	return ok && !c.bare
+	number, signed := number.sign()
+	_, ok = number.digits()
+
+	return ok && (signed || !spaced) && !c.bare
 }

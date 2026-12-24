@@ -44,7 +44,7 @@ type Difference struct {
 	// version. A removed point stands after the one before it in the old one.
 	Changes []Change
 	// Document tells that a reference to the whole document has to be checked:
-	// there are changes, or the new version has a new section.
+	// there are changes, or the new version has a new point.
 	Document bool
 }
 

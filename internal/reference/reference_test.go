@@ -120,11 +120,12 @@ func TestProblems_SRD001_T5(t *testing.T) {
 			"ADR-1 v.2", "ADR-1 v.1.1, §3", "ADR-1, v2", "ADR-1 (v.2)", "ADR-1,v.2",
 		},
 		"ADR-1, §3.1 [range]": {
+			"ADR-1, §3.1 – §3.4", "ADR-1, §3.1 - §3.4", "ADR-1, §3.1- §3.4", "ADR-1, §3.1\t-§3.4",
 			"ADR-1, §3.1-3.2", "ADR-1, §3.1–3.2", "ADR-1, §3.1–§3.2",
 			"ADR-1, §1 and §3.1–3.2",
 		},
-		"ADR-1, Appendix A.1 [range]":   {"ADR-1, Appendix A.1-2"},
-		"ADR-1, §3, item 1 [range]":     {"ADR-1, §3, items 1–3", "ADR-1, §3, item 1-3"},
+		"ADR-1, Appendix A.1 [range]":   {"ADR-1, Appendix A.1-2", "ADR-1, Appendix A.1 – §4"},
+		"ADR-1, §3, item 1 [range]":     {"ADR-1, §3, items 1–3", "ADR-1, §3, item 1-3", "ADR-1, §3, item 1 - §4"},
 		"ADR-1, §3, item 2 [range]":     {"ADR-1, §3, items 1, 2-3 and 7"},
 		"ADR-1, §3, item 1 [item list]": {"ADR-1, §3, item 1, 2", "ADR-1, §3, item 1 and 2", "ADR-1, §3, item 1, and 2"},
 		"ADR-1, §3, item 2 [item list]": {
@@ -295,6 +296,8 @@ func TestContinuationEnd_SRD001_T6(t *testing.T) {
 		{"code instead of an item", "// ADR-1, §3, item 1,\n2", []string{"ADR-1, §3, item 1"}},
 		{"comma missing without a marker", "ADR-1\n§3", []string{"ADR-1"}},
 		{"bare break inside an appendix", "ADR-1 Appendix\nA", []string{"ADR-1"}},
+		{"number after a dash with spaces", "ADR-1, §3.1 - 3 attempts, ADR-1, §3.1- 3 attempts, ADR-1, §3.1 -3", []string{"ADR-1, §3.1", "ADR-1, §3.1", "ADR-1, §3.1"}},
+		{"dash on the next line", "// ADR-1, §3\n// - §4", []string{"ADR-1, §3"}},
 		{"range after a bare break", "ADR-1,\n§3-4", []string{"ADR-1, §3"}},
 		{"marker after a bare break", "ADR-1,\n§3, item\n// 1, 2", []string{"ADR-1, §3, item 1"}},
 	})

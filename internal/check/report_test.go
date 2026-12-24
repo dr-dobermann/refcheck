@@ -82,6 +82,8 @@ func TestGroups_SRD001_T8(t *testing.T) {
 		"one line once":        {"ADR-1, §1.1, ADR-1, §1.1\nADR-1, §1.1", inner + "  a:1\n  a:2\n"},
 		"two points of a line": {"ADR-1, §1, item 2 and §1.1", item + "  a:1\n\n" + inner + "  a:1\n"},
 		"problem of form":      {"ADR-1 v.2, §1.1", "a:1: ADR-1: a reference must not contain a version\n"},
+		"range":                {"ADR-1, §1.1-2", "a:1: ADR-1, §1.1: a range is not allowed, name every point\n"},
+		"item list":            {"ADR-1, §1, item 2, 3", "a:1: ADR-1, §1, item 2: write several items as \"items 1 and 2\"\n"},
 		"wrong, not affected":  {"ADR-1, §1, item 9", "a:1: ADR-1, §1, item 9: no such item\n"},
 		"other document":       {"ADR-2, §1.1 ADR-2", ""},
 		"nothing":              {"", ""},

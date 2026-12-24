@@ -99,21 +99,24 @@ func TestCompare_SRD001_T3(t *testing.T) {
 
 func TestCompareEqual_SRD001_T3(t *testing.T) {
 	for name, c := range map[string][2]string{
-		"line breaks":               {"1. one two\n   three", "1. one\n   two three"},
-		"spaces":                    {"one   two", "one two"},
-		"tab":                       {"one two", "one\ttwo"},
-		"two versions":              {"See ADR-7 v.1, ADR-8 v.1.", "See ADR-7 v.2, ADR-8 v.3."},
-		"windows line ends":         {"one\ntwo", "one\r\ntwo"},
-		"first number of a list":    {"1. a\n2. b", "1. a\n1. b"},
-		"width of a table":          {"| N | V |\n|---|---|\n| a | b |", "| N   | V |\n|:----|--:|\n| a   | b |"},
-		"table in an item":          {"1. a\n\n   | N | V |\n   |---|---|\n   | a | b |", "1. a\n\n   | N | V |\n   |:--|--:|\n   | a | b |"},
-		"version":                   {"See ADR-7.2 v.1.0, §3.", "See ADR-7.2 v.2, §3."},
-		"version added":             {"See ADR-7.2, §3.", "See ADR-7.2 v.2, §3."},
-		"version after a comma":     {"See SAD-7, §3.", "See SAD-7, v2.1.0, §3."},
-		"version in brackets":       {"See (ADR-7 (v.1)).", "See (ADR-7 (v.2.1))."},
-		"open bracket":              {"See ADR-7 (v.1, §3).", "See ADR-7 (v.2, §3)."},
-		"version in brackets added": {"See ADR-7, §3.", "See ADR-7 (v.2), §3."},
-		"version on a new line":     {"See ADR-7 v.1.", "See ADR-7\nv.2."},
+		"line breaks":                     {"1. one two\n   three", "1. one\n   two three"},
+		"spaces":                          {"one   two", "one two"},
+		"tab":                             {"one two", "one\ttwo"},
+		"two versions":                    {"See ADR-7 v.1, ADR-8 v.1.", "See ADR-7 v.2, ADR-8 v.3."},
+		"windows line ends":               {"one\ntwo", "one\r\ntwo"},
+		"first number of a list":          {"1. a\n2. b", "1. a\n1. b"},
+		"width of a table":                {"| N | V |\n|---|---|\n| a | b |", "| N   | V |\n|:----|--:|\n| a   | b |"},
+		"table in an item":                {"1. a\n\n   | N | V |\n   |---|---|\n   | a | b |", "1. a\n\n   | N | V |\n   |:--|--:|\n   | a | b |"},
+		"version":                         {"See ADR-7.2 v.1.0, §3.", "See ADR-7.2 v.2, §3."},
+		"version added":                   {"See ADR-7.2, §3.", "See ADR-7.2 v.2, §3."},
+		"version after a comma":           {"See SAD-7, §3.", "See SAD-7, v2.1.0, §3."},
+		"version in brackets":             {"See (ADR-7 (v.1)).", "See (ADR-7 (v.2.1))."},
+		"open bracket":                    {"See ADR-7 (v.1, §3).", "See ADR-7 (v.2, §3)."},
+		"version in brackets added":       {"See ADR-7, §3.", "See ADR-7 (v.2), §3."},
+		"comma before a bracket":          {"See ADR-7, §3.", "See ADR-7, (v.2), §3."},
+		"comma, one bracket":              {"See ADR-7, (v.1, §3).", "See ADR-7, (v.2, §3)."},
+		"version at the start of an item": {"1. ADR-7 v.1.", "1. ADR-7 v.2."},
+		"version on a new line":           {"See ADR-7 v.1.", "See ADR-7\nv.2."},
 	} {
 		_, places := compare(t, "## 1. A\n\n"+c[0]+"\n", "## 1. A\n\n"+c[1]+"\n")
 
@@ -201,6 +204,10 @@ func TestCompareAmbiguous_SRD001_T3(t *testing.T) {
 	diff, places = compare(t, top, strings.Replace(top, "\nb\n", "\nc\n", 1))
 	assert.Empty(t, places)
 	assert.False(t, diff.Document)
+
+	// A removed point after one that has become ambiguous is not lost.
+	_, places = compare(t, "## 1. A\n\na\n\n## 2. Gone\n", top)
+	assert.Equal(t, []string{"§2 removed"}, places)
 
 	// A section that was repeated is not a new one.
 	diff, places = compare(t, top, "## 1. A\n\na\n")

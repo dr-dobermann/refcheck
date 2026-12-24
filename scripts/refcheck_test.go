@@ -206,6 +206,7 @@ func TestDocuments_SRD001_T2(t *testing.T) {
 		"no identifier": {func(r *repo) {
 			r.write("docs/design/x.md", "text\n\n# Notes\n\n# ADR-2: No\n", "docs/design/x.txt", one, "b.go", "// ADR-2\n")
 		}, 1, "b.go:1:ADR-2: no such document\n"},
+		"no heading":           {func(r *repo) { r.write("docs/design/x.md", "Notes\n=====\n", "docs/design/y.md", "") }, 0, ""},
 		"identifier with dots": {func(r *repo) { r.write("docs/design/x.md", "## SAD-2.10.3: T\n", "b.go", "// SAD-2.10.3\n") }, 0, ""},
 		"nothing to check":     {func(r *repo) { r.git("rm", "-q", "a.go") }, 0, ""},
 		"text before a title":  {func(r *repo) { r.write("docs/design/two.md", "text\n\n"+two, "b.go", "// ADR-2\n") }, 0, ""},
@@ -243,7 +244,12 @@ func TestTwiceBefore_SRD001_T2(t *testing.T) {
 	r.write("docs/design/one.md", one, "docs/design/b.md", oneNew, "a.go", "// ADR-1, §1\n")
 	r.commit()
 	r.git("rm", "-q", "docs/design/b.md")
-	r.passes(0, "")
+
+	code, out, errs := r.script(".")
+	assert.Equal(t, 0, code)
+	assert.Empty(t, out)
+	assert.Equal(t, "refcheck.sh: ADR-1: no comparison, several old documents have the identifier\n", errs)
+
 	r.git("rm", "-q", "docs/design/one.md")
 	r.passes(1, "a.go:1: ADR-1: no such document\n")
 }
@@ -260,10 +266,11 @@ func TestFiles_SRD001_T2(t *testing.T) {
 		"binary.dat", "\x00ADR-1, §9 ADR-9\n", "a_test.go", "// ADR-1, §9 ADR-9\n",
 		"-dash.go", "// ADR-1, §9\n",
 		"no.txt", "xADR-9 яADR-9 ADR-9я ADR-9.1x ADR-9-1 file_ADR-9\n",
+		"half.txt", "ADR-7½\n",
 		"words.txt", "(ADR-9), ADR-9.1. ADR-9\nSAD-3 ADR-1\n\n\n\n\n\n\n\nADR-9\n")
 	r.passes(1, "-dash.go:1: ADR-1, §9: no such section\nforced.go:1: ADR-1, §8: no such section\n"+
 		"untracked.go:1: ADR-1, §9: no such section\n\n"+
-		"forced.go:2:ADR-8: no such document\n"+
+		"forced.go:2:ADR-8: no such document\nhalf.txt:1:ADR-7: no such document\n"+
 		"words.txt:1:ADR-9.1: no such document\nwords.txt:1:ADR-9: no such document\n"+
 		"words.txt:2:SAD-3: no such document\n"+
 		"words.txt:10:ADR-9: no such document\n")
@@ -374,20 +381,29 @@ func TestFailures_SRD001_T2(t *testing.T) {
 
 	tool("tar", "exit 1")
 	fails(2, "failed")
-
-	r.env[1] = "PATH=" + tools + ":" + os.Getenv("PATH")
-	r.dir = t.TempDir()
-	cmd := exec.Command("bash", "-c", `exec "$0"`, mustAbs(t, "refcheck.sh"))
-	cmd.Dir, cmd.Env = r.dir, r.env
-	_ = cmd.Run()
-	assert.GreaterOrEqual(t, cmd.ProcessState.ExitCode(), 2, "outside a repository")
 }
 
-func mustAbs(t *testing.T, path string) string {
-	t.Helper()
+// Outside a repository, wherever the directory for temporary files is.
+func TestNoRepository_SRD001_T2(t *testing.T) {
+	t.Parallel()
 
-	path, err := filepath.Abs(path)
+	r := newRepo(t)
+
+	base, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 
-	return path
+	path, err := filepath.Abs("refcheck.sh")
+	require.NoError(t, err)
+
+	var out, errs bytes.Buffer
+
+	cmd := exec.Command(path)
+	cmd.Dir = filepath.Join(base, "sub")
+	require.NoError(t, os.Mkdir(cmd.Dir, 0o700))
+	cmd.Env, cmd.Stdout, cmd.Stderr = append(r.env, "GIT_CEILING_DIRECTORIES="+base), &out, &errs
+	_ = cmd.Run()
+
+	assert.Equal(t, 2, cmd.ProcessState.ExitCode())
+	assert.Empty(t, out.String())
+	assert.Contains(t, errs.String(), "not a git repository")
 }

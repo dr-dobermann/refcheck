@@ -14,6 +14,7 @@ docs=docs/design
 not_docs=(":!$docs/ru")
 # Files that are searched for references. Everything counts, also tests and
 # data: leave a file out only for a reason, and write the reason here.
+# Markdown refers to documents with a version, which is an error in code.
 # The tests of the utility are full of invented identifiers.
 code=(. ":!$docs" ':!*.md' ':!*_test.go')
 
@@ -23,7 +24,7 @@ export LC_ALL=C.UTF-8
 trap 'echo "refcheck.sh: the command in line $LINENO failed" >&2; exit 2' ERR
 
 # identifier is the rule of the utility for an identifier in a text.
-identifier='(?<![\pL\pN_-])(?:SAD|ADR)-[0-9]++(?:\.[0-9]++)*+(?![\pL\pN_-])'
+identifier='(?<![\pL\p{Nd}_-])(?:SAD|ADR)-[0-9]++(?:\.[0-9]++)*+(?![\pL\p{Nd}_-])'
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -46,7 +47,8 @@ git_list() {
 }
 
 # index <list> <directory> prints "identifier<TAB>path" for every document of
-# the list.
+# the list. The list of old files has the excluded ones too, since "git ls-tree"
+# knows no exclusions; they are not in the directory.
 index() {
   local path heading code
   while IFS= read -r -d '' path; do
@@ -119,10 +121,12 @@ while IFS= read -r id; do
   versions=()
   old=$(paths "$tmp/old.ids" "$id")
   new=$(paths "$tmp/new.ids" "$id")
-  # Several old documents with one identifier give no old version.
-  [[ -n $old && $old != *$'\n'* ]] && versions+=(-old "$old")
+  if [[ $old == *$'\n'* && -n $new ]]; then
+    echo "refcheck.sh: $id: no comparison, several old documents have the identifier" >&2
+  elif [[ -n $old ]]; then
+    versions+=(-old "${old%%$'\n'*}")
+  fi
   [[ -n $new ]] && versions+=(-new "$new")
-  ((${#versions[@]})) || versions=(-old "${old%%$'\n'*}")
 
   result=0
   refcheck "${versions[@]}" -- "${files[@]}" >"$tmp/output" || result=$?
