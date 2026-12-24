@@ -25,6 +25,8 @@ const (
 type Document struct {
 	sections map[string]*section
 	id       string
+	// points are the points that can be named, in document order.
+	points []*point
 }
 
 // section holds the points of the sections with one number. If count is more

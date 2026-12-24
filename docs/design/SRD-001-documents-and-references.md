@@ -115,7 +115,7 @@ number    = digits , { "." , digits } ;
 3. The own text of a section is made of its heading and the blocks up to its end (§3.2, item 3), in the order of the source, where each point is replaced by a line with its notation inside the section: `[§3.1]`, `[item 4]`, `[row STRUCT-KIND]`.
 4. Two own texts are equal if they are equal after these steps, in this order:
    1. The line under the header of a table (`| :--- | ---: |`) is removed.
-   2. A version after an identifier (§3.3, item 3) is removed with all its digits and the periods between them. A `(` right before its `v` is removed too, together with the `)` right after the version.
+   2. A version after an identifier (§3.3, item 3) is removed with all its digits and the periods between them, and with the comma and the spaces before it. A `(` right before its `v` is removed too, together with the `)` right after the version.
    3. Every run of spaces, tabs and line breaks becomes one space, and those at both ends are removed.
 5. A place that is a point in one version and ambiguous in the other is not compared. If it is ambiguous in the new version, a reference to it is wrong by FR-6.
 6. The whole document is changed if any of its points is changed or removed, or if the new version has a section that the old one does not have.

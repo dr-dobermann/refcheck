@@ -57,6 +57,8 @@ func Parse(src []byte) (*Document, bool) {
 		p.add(node)
 	}
 
+	p.doc.points = p.points()
+
 	return p.doc, true
 }
 
@@ -65,16 +67,19 @@ type parser struct {
 	doc *Document
 	// open are the sections around the current node, the innermost last.
 	open []openSection
-	src  []byte
+	// pieces are the parts of the text in document order.
+	pieces []piece
+	src    []byte
 }
 
 // openSection is a section that no heading has ended yet.
 type openSection struct {
 	section *section
+	number  string
 	level   int
 }
 
-// add takes the points of one block of the document.
+// add takes the points and the text of one block of the document.
 func (p *parser) add(node ast.Node) {
 	switch n := node.(type) {
 	case *ast.Heading:
@@ -83,6 +88,8 @@ func (p *parser) add(node ast.Node) {
 		p.addItems(n)
 	case *east.Table:
 		p.addRows(n)
+	default:
+		p.addText(node, nil)
 	}
 }
 
@@ -95,6 +102,8 @@ func (p *parser) addHeading(heading *ast.Heading) {
 
 	form := sectionForm.FindStringSubmatch(rendered(heading, p.src))
 	if form == nil {
+		p.addText(heading, nil)
+
 		return
 	}
 
@@ -111,7 +120,8 @@ func (p *parser) addHeading(heading *ast.Heading) {
 
 	s.count++
 
-	p.open = append(p.open, openSection{section: s, level: heading.Level})
+	p.addText(heading, &Place{Kind: KindSection, Section: number})
+	p.open = append(p.open, openSection{section: s, number: number, level: heading.Level})
 }
 
 // addItems takes the items of a numbered list. Their numbers are those of the
@@ -119,11 +129,18 @@ func (p *parser) addHeading(heading *ast.Heading) {
 func (p *parser) addItems(list *ast.List) {
 	s := p.current()
 	if s == nil || !list.IsOrdered() {
+		p.addText(list, nil)
+
 		return
 	}
 
-	for i := range list.ChildCount() {
-		s.items[list.Start+i]++
+	number := list.Start
+
+	for item := list.FirstChild(); item != nil; item = item.NextSibling() {
+		s.items[number]++
+		p.addText(item, &Place{Kind: KindItem, Section: p.number(), Item: number})
+
+		number++
 	}
 }
 
@@ -131,18 +148,24 @@ func (p *parser) addItems(list *ast.List) {
 func (p *parser) addRows(table *east.Table) {
 	s := p.current()
 	if s == nil {
+		p.addText(table, nil)
+
 		return
 	}
 
 	for row := table.FirstChild(); row != nil; row = row.NextSibling() {
-		if row.Kind() != east.KindTableRow {
+		name := ""
+		if row.Kind() == east.KindTableRow {
+			name = rendered(row.FirstChild(), p.src)
+		}
+
+		if name == "" {
+			p.addText(row, nil)
+
 			continue
 		}
 
-		name := rendered(row.FirstChild(), p.src)
-		if name == "" {
-			continue
-		}
+		p.addText(row, &Place{Kind: KindRow, Section: p.number(), Row: name})
 
 		if s.rows[name] == 0 {
 			s.rowNames = append(s.rowNames, name)
@@ -159,4 +182,9 @@ func (p *parser) current() *section {
 	}
 
 	return p.open[len(p.open)-1].section
+}
+
+// number returns the number of the innermost section around the current node.
+func (p *parser) number() string {
+	return p.open[len(p.open)-1].number
 }

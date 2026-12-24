@@ -38,12 +38,22 @@ func (p Place) String() string {
 	}
 
 	switch p.Kind {
-	case KindItem:
-		return fmt.Sprintf("%s, item %d", section, p.Item)
-	case KindRow:
-		return fmt.Sprintf("%s, row %s", section, p.Row)
+	case KindItem, KindRow:
+		return section + ", " + p.inSection()
 	default:
 		return section
+	}
+}
+
+// inSection returns the notation of the place inside its section: "item 4".
+func (p Place) inSection() string {
+	switch p.Kind {
+	case KindItem:
+		return fmt.Sprintf("item %d", p.Item)
+	case KindRow:
+		return "row " + p.Row
+	default:
+		return p.String()
 	}
 }
 
