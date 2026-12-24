@@ -34,8 +34,8 @@ The Go code of its branch `feat/srd-003-approvals` has 172 mentions of `SAD` and
 
 ### 2.1. Functional
 
-* **FR-1. Input.** `refcheck [-old <file>] [-new <file>] [--] [<code file>...]`: the old and the new version of one document and the code files. Both versions: wrong references and affected places are reported. `-new` only: wrong references. `-old` only: the document is removed, every reference to it is wrong, and no points are reported. No code files is valid input without output, but the versions are still read. Errors: neither version, an empty path, a version that is not a document (§3.2, item 1), versions with different identifiers, a file that cannot be read.
-* **FR-2. Code files.** Every given file is read as text, whatever its name, in the order of the arguments. A path is printed as it was given.
+* **FR-1. Input.** `refcheck [-old <file>] [-new <file>] [--] [<code file>...]`: the old and the new version of one document and the code files. Both versions: wrong references and affected places are reported. `-new` only: wrong references. `-old` only: the document is removed, every reference to it is wrong, and no points are reported. No code files is valid input without output, but the versions are still read. Errors: neither version, an option given twice, an empty path, a version that is not a document (§3.2, item 1), versions with different identifiers, a file that cannot be read, a directory included. After an error nothing is printed about the other files. The options stand before the files: what follows the first file or `--` is a file, whatever it starts with.
+* **FR-2. Code files.** Every given file is read as text, whatever its name, in the order of the arguments; a file given twice is checked twice. A path is printed as it was given.
 * **FR-3. Points.** A document is parsed into points by the rules of §3.2.
 * **FR-4. Grammar.** References are found in code files by the grammar of §3.3. The problems of form are listed in §3.3, item 3. References to other documents than the given one are ignored, with their problems.
 * **FR-5. Continuation.** A line break inside a reference, together with the indentation of the next line and the longest comment marker it starts with, if any, counts as one space. If the next line starts with no marker, it may be code, so text after such a break that looks like a problem of form (§3.3, item 3) is none: the reference ends before it and is resolved as usual. A line that is empty, or has nothing but spaces and one comment marker, ends the reference. The markers are `///`, `//!`, `//`, `/**`, `/*`, `*`, `#`, `--`, `;`, `%` and `<!--`.
@@ -200,10 +200,18 @@ Only `cmd/refcheck` reads files; the other packages take bytes and return values
 * Code that needs an invented identifier, such as a test fixture, is excluded in the script as a whole file.
 * A line break in the name of a file is printed as it is, so the message takes two lines.
 * A change of the text outside every section, such as the table with the status of the document, is not reported. The same holds for sections of the highest level with a repeated number: no other section contains them.
+* The declaration of a reference is named for Go only. Another language would get a package next to `internal/godecl`.
 * A change of the header of a table is a change of the section, not of its rows.
 * A change of line breaks or indentation inside a block of code is not seen.
 * References in Markdown outside the documents directory, such as those of a README, are not checked and not shown.
 * A document whose first heading is not a line that starts with `#` is not found by the script, although the utility would accept it.
+
+### 4.5. Language of the Utility
+
+| Alternative | Reason for the decision |
+| :--- | :--- |
+| Python | Rejected. The code would be shorter, but every computer and CI would need the interpreter and packages, and the declarations of Go (§3.5) a third-party library. |
+| **Go (Chosen)** | One executable file, a parser of Go in the standard library, the stack of the first consumer. |
 
 ---
 

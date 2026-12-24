@@ -1,0 +1,97 @@
+package check
+
+import (
+	"github.com/dr-dobermann/refcheck/internal/design"
+	"github.com/dr-dobermann/refcheck/internal/reference"
+)
+
+// textLimit is the number of characters of an unknown row name in a message.
+const textLimit = 40
+
+// The messages of SRD-001, §5.
+var (
+	ofForm = map[reference.Problem]string{
+		reference.Version:      "a reference must not contain a version",
+		reference.Range:        "a range is not allowed, name every point",
+		reference.ItemList:     `write several items as "items 1 and 2"`,
+		reference.MissingComma: "a comma is required before the place",
+	}
+
+	missing = map[design.Kind]string{
+		design.KindSection: "no such section",
+		design.KindItem:    "no such item",
+		design.KindRow:     "no such row",
+	}
+
+	ambiguous = map[design.Kind]string{
+		design.KindSection: "the place is ambiguous, refer to the document",
+		design.KindItem:    "the place is ambiguous, refer to the section",
+		design.KindRow:     "the place is ambiguous, refer to the section",
+	}
+)
+
+// message tells what is wrong with a reference to the document. It returns an
+// empty string for a correct one.
+func (v Versions) message(ref reference.Reference) (string, error) {
+	switch {
+	case ref.Problem != reference.None:
+		return notation(ref.ID, ref.Place) + ": " + ofForm[ref.Problem], nil
+	case v.New == nil:
+		return ref.ID + ": no such document", nil
+	case ref.Place == nil:
+		return "", nil
+	}
+
+	section := design.Place{Kind: design.KindSection, Section: ref.Place.Section}
+
+	text, err := v.resolve(section)
+	if err != nil || text != "" || ref.Place.Kind == design.KindSection {
+		return text, err
+	}
+
+	if ref.Place.Kind == design.KindRow && ref.Place.Row == "" {
+		return notation(ref.ID, &section) + ", row: no row of the section matches " +
+			quote(ref.RowText), nil
+	}
+
+	return v.resolve(*ref.Place)
+}
+
+// resolve tells what is wrong with the place in the new version, or returns an
+// empty string.
+func (v Versions) resolve(place design.Place) (string, error) {
+	match, err := v.New.Find(place)
+	if err != nil || match == design.Unique {
+		return "", err
+	}
+
+	texts := missing
+	if match == design.Ambiguous {
+		texts = ambiguous
+	}
+
+	return notation(v.id(), &place) + ": " + texts[place.Kind], nil
+}
+
+// notation returns the reference as it is written in code.
+func notation(id string, place *design.Place) string {
+	if place == nil {
+		return id
+	}
+
+	return id + ", " + place.String()
+}
+
+// quote returns the beginning of the text after the word "row". The text is
+// empty if the line ends after that word.
+func quote(text string) string {
+	if text == "" {
+		return "the text on the next line"
+	}
+
+	if runes := []rune(text); len(runes) > textLimit {
+		text = string(runes[:textLimit]) + "…"
+	}
+
+	return `"` + text + `"`
+}
