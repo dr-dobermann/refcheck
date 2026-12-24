@@ -38,7 +38,7 @@ type section struct {
 	count    int
 }
 
-// ID returns the identifier of the document: "ADR-07.02". A nil document has
+// ID returns the identifier of the document: "SAD-001". A nil document has
 // an empty one.
 func (d *Document) ID() string {
 	if d == nil {

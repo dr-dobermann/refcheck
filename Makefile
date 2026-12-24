@@ -44,12 +44,20 @@ cover-check:
 	covercheck -min $(COVER_MIN) -base $(COVER_BASE) -profiles $(COVER_PROFILES) $(if $(COVER_EXCLUDE_LINES),-exclude-lines "$(COVER_EXCLUDE_LINES)") $(if $(COVER_EXCLUDE_PATHS),-exclude-paths "$(COVER_EXCLUDE_PATHS)")
 .PHONY: cover-check
 
-# Local equivalent of the GitHub PR check job. Codecov upload is omitted.
+# Check the references from the code to the design documents with the utility of
+# this working copy.
+refs:
+	$(GO) build -o bin/refcheck ./cmd/refcheck
+	PATH="$(CURDIR)/bin:$$PATH" scripts/refcheck.sh $(COVER_BASE)
+.PHONY: refs
+
+# Local equivalent of the GitHub check job.
 # Keep this as a recipe, not prerequisites, so order is stable under `make -j`.
 check:
 	$(MAKE) lint
 	$(MAKE) build
 	$(MAKE) test
 	$(MAKE) cover-check
+	$(MAKE) refs
 	$(MAKE) vuln
 .PHONY: check
