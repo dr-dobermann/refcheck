@@ -10,9 +10,13 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
+// IDPattern is the regular expression of an identifier, "id" of SRD-001, §3.3,
+// without the conditions on the text around it.
+const IDPattern = `(?:SAD|ADR)-\d+(?:\.\d+)*`
+
 var (
 	// idForm is the identifier at the start of the first heading.
-	idForm = regexp.MustCompile(`^((?:SAD|ADR)-\d+(?:\.\d+)*):`)
+	idForm = regexp.MustCompile(`^(` + IDPattern + `):`)
 
 	// sectionForm is the number at the start of the heading of a section. The
 	// second group is the number of a part of an appendix, which the heading

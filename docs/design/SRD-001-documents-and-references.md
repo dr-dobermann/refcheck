@@ -26,7 +26,7 @@ The first consumer is the repository `idp`. Its 51 files in the documents direct
 | Repeated item numbers / row names within a section | 7 / 38 | The ambiguity rule is needed in practice. |
 | Rows with an empty first cell | 20 | Such rows have no name. |
 
-The Go code of its branch `feat/srd-003-approvals` has 172 mentions of `SAD` and `ADR` identifiers, 164 of them with a version. Under SAD-001 v.1.1, §3.1, item 4 those are errors, so `idp` has to rewrite them before it enables the check.
+The Go code of its branch `feat/srd-003-approvals` has 172 mentions of `SAD` and `ADR` identifiers, all of them with a version. Under SAD-001 v.1.1, §3.1, item 4 those are errors, so `idp` has to rewrite them before it enables the check.
 
 ---
 
@@ -105,7 +105,7 @@ separator = "," , sp | ";" , sp | [ "," ] , ws , "and" , ws ;
 number    = digits , { "." , digits } ;
 ```
 
-1. An identifier is not a reference if a letter, a digit, `-` or `_` stands right before it, or if a letter, `-` or `_` stands right after it: `SAD-001-references.md` is a file name.
+1. An identifier is not a reference if a letter, a digit, `-` or `_` stands right before or right after it: `SAD-001-references.md` is a file name.
 2. A period that no digit follows is punctuation, not a part of a number.
 3. Parsing takes the longest reference. The rest of the text is an explanation, with these exceptions, which are problems of form:
 
@@ -113,7 +113,7 @@ number    = digits , { "." , digits } ;
    | :--- | :--- |
    | Right after the identifier: an optional comma, spaces, an optional `(`, then `v`, an optional period and a digit, whatever follows it, as in `v.2`, `v.1.1`, `(v2` | Version |
    | `-` or `–`, then an optional `§` and a digit, after a section or an item number | Range |
-   | A comma or `and`, then a digit, after `item` with a number, as in `item 1, 2` and `item 1 and 2` | Item list |
+   | A comma or `and`, then a digit, after `item` with a number, as in `item 1, 2` and `item 1 and 2`, or after the last number of a list with `and`, as in `items 1 and 2, 3` | Item list |
    | `§` or `Appendix` and a letter after the identifier and spaces, without a comma | Missing comma |
 
 4. A reference with a problem of form gives that one problem and is not resolved.
