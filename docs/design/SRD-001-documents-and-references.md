@@ -331,4 +331,22 @@ None.
 
 ## 10. Implementation Summary
 
-Filled in after landing.
+| Commit | Content |
+| :--- | :--- |
+| `ac2fe98` | `internal/design`: the points of a document |
+| `c61355f` | `internal/reference`: the grammar |
+| `a7b6f46` | `internal/repo`: the configuration and the walk over a repository, for version 1 of this document; removed by the next one |
+| `d48f3d8` | `internal/check`, `cmd/refcheck`: wrong references to one document |
+| `19a3e18` | `internal/design`: the comparison of two versions |
+| `6eaed46` | `internal/godecl`; changed and removed points in the output |
+| `dc91435` | The script with its tests, CI, the README |
+| `06bc8ac` | Repairs after the independent review: ranges with spaces (§3.3, item 3), the message about a skipped comparison (§3.6, item 3) |
+| `4b26eaf` | Repair after the second pass: one meaning of a digit in the script, the parser and the comparison (§3.3, item 1) |
+
+Results against §9:
+
+1. All tests pass with the race detector, the linter and the scan for vulnerabilities report nothing. Before every review each rule of the milestone was broken once; every such change makes a test fail.
+2. The lowest coverage of a function is 85.7 %; of the changed lines 98.2 % are covered. The script is tested as a whole, without a measure of coverage.
+3. The script passes on this repository. The CI job has not run yet: it starts with the first pull request.
+4. The branch `feat/srd-003-approvals` of `idp`, with the exclusion of `*_test.go` removed: 0.5 seconds, 218 wrong references. 216 contain a version and 2 name the invented document `ADR-000` of a test. In the copy with the versions removed, the changed items 2 and 4 and the removed row `profile` of ADR-07.02, §3.1 gave the seven references to §3.1 that a manual search found, and not the references to item 3.
+5. The README covers all the points.
