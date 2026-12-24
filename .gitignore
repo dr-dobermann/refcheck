@@ -32,3 +32,8 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Built command. The leading slash matters: without it the pattern would also
+# hide the directory cmd/refcheck.
+/bin/
+/refcheck
