@@ -31,6 +31,11 @@
 | | **List of changed points next to the document (Chosen)** | References stay short, and the list exists only while the document is changing. |
 | What to do with a checked place | Remove it from the list | Rejected. Absence from the list does not tell a checked place from a forgotten one. |
 | | **Mark it in the list (Chosen)** | Both the done and the remaining work are visible. A new edit of the point clears the mark. |
+| How to name several points of a document | One point in every reference | Rejected. The identifier would be repeated for every point. |
+| | A range | Rejected. A point inserted into the range would change what the reference names, while the code stays the same. |
+| | **An enumeration (Chosen)** | Short, and every point is named and checked on its own. |
+| What to do with repeated numbers and names in a document | An error in the document | Rejected. The documents of the first consumer have 45 such places, and no reference in its code names one of them. |
+| | **They cannot be named (Chosen)** | Only a reference to such a place is an error. |
 | How to verify an accepted document whose list has been deleted | Trust the deletion | Rejected. A list with unchecked places can be deleted too. |
 | | **Read the last list from the branch history (Chosen)** | The check is repeatable on any computer and does not require keeping the list after acceptance. |
 
@@ -40,19 +45,20 @@
 
 ### 3.1. Document, Point and Reference
 
-1. A **document** is a `.md` file in the documents directory whose first heading starts with an identifier: `# ADR-07.02: …`. An identifier is `SAD` or `ADR`, a hyphen and a number: digits, optionally separated by periods. Two documents with the same identifier are an error. Translations are excluded from the directory by configuration.
+1. A **document** is a `.md` file in the documents directory whose first heading starts with an identifier: `# ADR-07.02: …`. An identifier is `SAD` or `ADR`, a hyphen and a number: digits, optionally separated by periods. Documents of other kinds, such as an SRD, are not changed after landing, so there are no changes to track. Two documents with the same identifier are an error. The documents directory and the files excluded from it, such as translations, are set by the configuration.
 2. A **point** is a part of a document that can be named:
 
    | Point | What it is | Notation |
    | :--- | :--- | :--- |
    | Section | A heading with a number, or a heading of an appendix, and everything up to the next heading of the same or a higher level | `§3.1`, `Appendix A.2` |
    | List item | An item of a top-level numbered list in a section, with all its nested content | `§3.1, item 4` |
-   | Table row | A row of the body of a table in a section. Its name is the text of the first cell without markup | `§4, row STRUCT-KIND` |
+   | Table row | A row of the body of a table that stands directly in a section, not inside a list item or another block. Its name is the text of the first cell without markup | `§4, row STRUCT-KIND` |
 
 3. A **reference** is a document identifier, optionally followed by a comma and a point: `ADR-07.02, §3.1, item 4`. A reference without a point names the whole document. Several items of one section are written as `§3.1, items 1 and 3`. Several points of one document are separated by a comma, a semicolon or `and`: `ADR-07.02, §3.1 and §3.2, item 1`. An item or a row belongs to the section right before it: here, to `§3.2`. A range (`§3.1–3.2`, `items 1–3`) is an error. Text after the last point is an explanation and is not part of the reference.
 4. A reference from code contains no document version: with a version it is an error. References between documents may carry one.
 5. If a document has two sections with the same number, or a section has two items with the same number or two rows with the same name, they cannot be named and are not points: a reference to them is an error. A reference to the section that contains the items or rows stays correct.
 6. References are searched for in the whole text of code files, whatever the language: in practice they stand in comments and in strings. A reference may continue on the next line of a comment.
+7. The requirements document settles the format of the configuration, the set of code files and the exact grammar of a reference, including where a row name ends.
 
 ### 3.2. Change of a Point
 
@@ -108,7 +114,7 @@
 
 ## 4. Consequences
 
-* A reference to a whole section requires a check when any of its points changes. The more precise the reference, the fewer needless checks.
+* The more precise the reference, the fewer needless checks.
 * Inserting an item in the middle of a list shifts the numbers of the following ones. All of them count as changed, and references to them are checked. Adding a new item at the end is cheaper.
 * The code of a parallel branch may have relied on text that the main branch has already changed. After a rebase the utility does not see this, because the base is already new. Mitigation: after a rebase, run `refcheck status` with the previous base.
 * A mark confirms that the reviewer looked at the file, but does not prove that the reviewer was right.
@@ -120,4 +126,4 @@
 | Version | Date | Author | Description |
 |---|---|---|---|
 | v.1.0 | 2026-12-24 | Ruslan Gabitov | Initial version. |
-| v.1.1 | 2026-12-24 | Ruslan Gabitov | Appendices are sections; one reference may name several points; ranges and repeated section numbers are errors; items and rows that cannot be named belong to the own text of the section. |
+| v.1.1 | 2026-12-24 | Ruslan Gabitov | Appendices are sections; one reference may name several points; ranges and repeated section numbers are errors; items and rows that cannot be named belong to the own text of the section; what the requirements document settles is named. |

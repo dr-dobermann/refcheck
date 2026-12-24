@@ -34,8 +34,8 @@ The Go code of its branch `feat/srd-003-approvals` has 172 mentions of `SAD` and
 
 ### 2.1. Functional
 
-* **FR-1. Configuration.** The utility reads `.refcheck.json` in the repository root (§3.1). Without the file the defaults apply. An unknown key, a value of a wrong type or an empty path is an error that names the key.
-* **FR-2. Files.** The set of files is what git tracks plus untracked files that are not ignored, without files deleted from the working copy and files matched by `exclude` (§3.1). Documents are the `.md` files under the documents directory whose first heading starts with an identifier and a colon (§3.2, item 1); other `.md` files there are skipped. Code files are the files outside the documents directory, except `.md` files and binary files (a NUL byte in the first 8000 bytes). References in Markdown are never checked, neither in documents nor in the README: SAD-001 v.1.1, §3.1, item 4 sets the rules for references from code only. Two documents with one identifier are a problem reported for both files.
+* **FR-1. Configuration.** The utility reads `.refcheck.json` in the repository root (§3.1). Without the file the defaults apply. An unknown or repeated key, a value of a wrong type, `null` included, and a path or a pattern that breaks the rule of §3.1 are errors that name the key. An empty file, text after the object and other malformed JSON are errors that name the file.
+* **FR-2. Files.** The set of files is what git tracks plus untracked files that are not ignored, without files deleted from the working copy and files matched by `exclude` (§3.1). Only regular files count: symbolic links, submodules and nested repositories are skipped. The ending `.md` is matched exactly, so `A.MD` is a code file. Documents are the `.md` files under the documents directory whose first heading starts with an identifier and a colon (§3.2, item 1); other `.md` files there are skipped. Code files are the files outside the documents directory, except `.md` files and binary files (a NUL byte in the first 8000 bytes). References in Markdown are never checked, neither in documents nor in the README: SAD-001 v.1.1, §3.1, item 4 sets the rules for references from code only. Two documents with one identifier are a problem reported for both files.
 * **FR-3. Points.** A document is parsed into points by the rules of §3.2.
 * **FR-4. Grammar.** References are found in code files by the grammar of §3.3. The problems of form are listed in §3.3, item 3.
 * **FR-5. Continuation.** A line break inside a reference, together with the indentation of the next line and the longest comment marker it starts with, if any, counts as one space. If the next line starts with no marker, it may be code, so the problems of form (§3.3, item 3) are not looked for after such a break. An empty line, or a line with a comment marker only, ends the reference. The markers are `///`, `//!`, `//`, `/**`, `/*`, `*`, `#`, `--`, `;`, `%` and `<!--`.
@@ -70,7 +70,9 @@ The configuration of `refcheck` itself:
 }
 ```
 
-A pattern is passed to git as the pathspec `:(top,exclude,glob)<pattern>`, so `**` has the meaning that git gives it.
+A pattern is passed to git as the pathspec `:(top,exclude,glob)<pattern>`, so `**` has the meaning that git gives it, and a pattern that names a directory excludes everything in it.
+
+A path or a pattern is not empty and has no `.` or `..` element and no `/` at either end. Git would accept such patterns without a word: an empty one excludes every file, `./docs` and `/docs` exclude nothing. A documents directory that does not exist is not an error: every reference then gives "no such document".
 
 ### 3.2. Points of a Document
 
@@ -148,7 +150,7 @@ number    = digits , { "." , digits } ;
 | Alternative | Reason for the decision |
 | :--- | :--- |
 | Walk of the directory tree | Rejected. The rules of `.gitignore` would have to be reimplemented, or build output would be scanned. |
-| **`git ls-files -z --cached --others --exclude-standard`, run in the root given by `git rev-parse --show-toplevel` (Chosen)** | Follows `.gitignore` and gives the patterns of §3.1 for free. The change lists need git in any case (SAD-001 v.1.1, §3.2, item 1). |
+| **`git ls-files -z --cached --others --exclude-standard`, run in the root given by `git rev-parse --show-toplevel` (Chosen)** | Follows `.gitignore` and gives the patterns of §3.1 for free. The environment variables that point git to another repository or change the meaning of a pattern, such as `GIT_DIR` in a git hook, are not passed on. The change lists need git in any case (SAD-001 v.1.1, §3.2, item 1). |
 
 ### 4.3. Configuration Format
 
@@ -204,8 +206,8 @@ retry.go:5: ADR-01, §2: no such section
 
 | ID | Covers | What is asserted |
 | :--- | :--- | :--- |
-| T-1 | FR-1 | Defaults without a file; both keys read; unknown key, wrong type and empty path fail with the key in the error. |
-| T-2 | FR-2 | In a temporary git repository: tracked and untracked files are listed; ignored, deleted, excluded and binary files are not; a `.md` file is never code; the result is the same from a subdirectory. |
+| T-1 | FR-1 | Defaults without a file; one key and both keys read; every error of FR-1 and §3.1, with the key or the file in the error. |
+| T-2 | FR-2 | In a temporary git repository: tracked and untracked files are listed; ignored, deleted, excluded and binary files are not; a `.md` file is never code; links, submodules, nested repositories and a file in a merge conflict; names with spaces, line breaks and letters outside ASCII; an empty repository; the result is the same from a subdirectory and with `GIT_DIR` of another repository. |
 | T-3 | FR-2 | Two documents with one identifier give a problem for each file. |
 | T-4 | FR-3 | Every heading form of §3.2, a section closed by a heading without a number, list numbering by position, a list and a table nested in another block, a name with markup, an empty name, repeated numbers and names, a heading inside a code block. |
 | T-5 | FR-4 | Every production of the grammar, every problem of form, identifiers inside file names, `\u00a7`, punctuation after a number. |
