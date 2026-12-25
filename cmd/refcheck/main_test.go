@@ -1,9 +1,9 @@
 package main
 
 import (
-	"errors"
+	"io"
 	"os"
-	"path/filepath"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -76,10 +76,33 @@ func example(t *testing.T) {
 	write(t, map[string]string{"old.md": exampleOld, "new.md": exampleNew, "retry.go": exampleCode})
 }
 
+// asCommand is the variable that turns the test binary into refcheck.
+const asCommand = "REFCHECK_TEST_COMMAND"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(asCommand) != "" {
+		main()
+		os.Exit(0)
+	}
+
+	os.Exit(m.Run())
+}
+
+// start runs refcheck as a process and returns its exit code.
+func start(stdout, stderr io.Writer, args ...string) int {
+	cmd := exec.Command(os.Args[0], args...)
+	// The race detector sleeps for a second at every exit by default.
+	cmd.Env = append(os.Environ(), asCommand+"=1", "GORACE=atexit_sleep_ms=0")
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	_ = cmd.Run() // A failed start has the code -1, which no test expects.
+
+	return cmd.ProcessState.ExitCode()
+}
+
 func call(args ...string) (code int, stdout, stderr string) {
 	var out, messages strings.Builder
 
-	code = run(args, &out, &messages)
+	code = start(&out, &messages, args...)
 
 	return code, out.String(), messages.String()
 }
@@ -100,6 +123,7 @@ func TestArguments_SRD001_T1(t *testing.T) {
 		"neither -old nor -new is given ":                   {"retry.go"},
 		`invalid value "" for flag -new: empty path`:        {"-new", ""},
 		`invalid value "" for flag -old: empty path`:        {"-old=", "-new", "new.md"},
+		"empty path of file 1":                              {"-new", "new.md", "", "retry.go"},
 		"empty path of file 2":                              {"-new", "new.md", "retry.go", ""},
 		`invalid value "old.md" for flag -new: given twice`: {"-new", "new.md", "-new", "old.md"},
 		"flag needs an argument: -old":                      {"-old"},
@@ -109,7 +133,7 @@ func TestArguments_SRD001_T1(t *testing.T) {
 		code, stdout, stderr := call(args...)
 		assert.Equal(t, 2, code, args)
 		assert.Empty(t, stdout, args)
-		assert.Equal(t, "refcheck: "+strings.TrimSpace(want)+"\n\n"+usage, stderr, args)
+		assert.Equal(t, "refcheck: "+strings.TrimSpace(want)+"\n\n"+usage+"\n", stderr, args)
 	}
 
 	// The other errors name the file.
@@ -175,12 +199,13 @@ func TestExitCodes_SRD001_T8(t *testing.T) {
 			args:   []string{"-old", "old.md", "-new", "new.md", "all.go"},
 			stdout: "ADR-01: changed\n  all.go:3  var x\n",
 		},
+		"new only":      {args: []string{"-new", "new.md", "retry.go"}, code: 1, stdout: exampleProblems},
 		"no files":      {args: []string{"-old", "old.md", "-new", "new.md"}},
 		"old only":      {args: []string{"-old", "old.md", "old.md"}, code: 1, stdout: "old.md:1: ADR-01: no such document\n"},
 		"old, no files": {args: []string{"-old", "old.md"}},
-		"help":          {args: []string{"-h"}, stdout: usage},
-		"long help":     {args: []string{"--help"}, stdout: usage},
-		"help and all":  {args: []string{"-new", "new.md", "-h", "-zzz", "absent"}, stdout: usage},
+		"help":          {args: []string{"-h"}, stdout: usage + "\n"},
+		"long help":     {args: []string{"--help"}, stdout: usage + "\n"},
+		"help and all":  {args: []string{"-new", "new.md", "-h", "-zzz", "absent"}, stdout: usage + "\n"},
 	} {
 		code, stdout, stderr := call(c.args...)
 		assert.Equal(t, c.code, code, name)
@@ -203,62 +228,21 @@ func TestHelp_SRD001_T8(t *testing.T) {
 	}
 }
 
-type failingWriter struct{}
-
-func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk is full") }
-
 func TestOutputFailure_SRD001_T8(t *testing.T) {
 	example(t)
+
+	// Nothing can be written to a file that is open for reading.
+	readOnly, err := os.Open("old.md")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = readOnly.Close() })
 
 	for _, args := range [][]string{{"-h"}, {"-new", "new.md", "retry.go"}} {
 		var stderr strings.Builder
 
-		assert.Equal(t, 2, run(args, failingWriter{}, &stderr), args)
-		assert.Equal(t, "refcheck: disk is full\n", stderr.String(), args)
+		assert.Equal(t, 2, start(readOnly, &stderr, args...), args)
+		assert.Equal(t, "refcheck: write /dev/stdout: bad file descriptor\n", stderr.String(), args)
 	}
 
 	// Without output nothing is written, so nothing can fail.
-	assert.Equal(t, 0, run([]string{"-new", "new.md"}, failingWriter{}, failingWriter{}))
-}
-
-// TestMain_SRD001_T8 uses the real streams, so it sees what package flag would
-// print by itself.
-func TestMain_SRD001_T8(t *testing.T) {
-	args, stdout, stderr := os.Args, os.Stdout, os.Stderr
-
-	t.Cleanup(func() { os.Args, os.Stdout, os.Stderr, exit = args, stdout, stderr, os.Exit })
-	example(t)
-
-	for _, c := range []struct {
-		stdout, stderr string
-		args           []string
-		code           int
-	}{
-		{args: []string{"-new", "new.md", "retry.go"}, code: 1, stdout: exampleProblems},
-		{args: []string{"-h"}, stdout: usage},
-		{args: []string{"-x"}, code: 2, stderr: "refcheck: flag provided but not defined: -x\n\n" + usage},
-	} {
-		streams := t.TempDir()
-		out, err := os.Create(filepath.Join(streams, "out"))
-		require.NoError(t, err)
-		messages, err := os.Create(filepath.Join(streams, "err"))
-		require.NoError(t, err)
-
-		code := -1
-		exit = func(c int) { code = c }
-		os.Args, os.Stdout, os.Stderr = append([]string{"refcheck"}, c.args...), out, messages
-
-		main()
-		require.NoError(t, out.Close())
-		require.NoError(t, messages.Close())
-
-		printed, err := os.ReadFile(out.Name())
-		require.NoError(t, err)
-		complaint, err := os.ReadFile(messages.Name())
-		require.NoError(t, err)
-
-		assert.Equal(t, c.code, code, c.args)
-		assert.Equal(t, c.stdout, string(printed), c.args)
-		assert.Equal(t, c.stderr, string(complaint), c.args)
-	}
+	assert.Equal(t, 0, start(readOnly, readOnly, "-new", "new.md"))
 }

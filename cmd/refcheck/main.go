@@ -8,17 +8,15 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/dr-dobermann/refcheck/internal/check"
 	"github.com/dr-dobermann/refcheck/internal/design"
 )
 
-// Exit codes (SRD-001, FR-9).
+// Exit codes besides 0 (SRD-001, FR-9).
 const (
-	exitCorrect = iota
-	exitWrong
-	exitFailure
+	exitWrong   = 1
+	exitFailure = 2
 )
 
 const usage = `Usage: refcheck [-old <file>] [-new <file>] [--] [<file>...]
@@ -32,139 +30,130 @@ changed or removed point, its old and new text and the places that refer to it.
                removed, and every reference to it is wrong
 
 Exit codes: 0 without wrong references, 1 with wrong references, 2 if the check
-could not run.
-`
-
-// exit is replaced in the test of main.
-var exit = os.Exit
+could not run.`
 
 func main() {
-	exit(run(os.Args[1:], os.Stdout, os.Stderr))
-}
+	args, err := parseArgs(os.Args[1:])
+	if errors.Is(err, flag.ErrHelp) {
+		output(usage + "\n")
 
-// run executes the command and returns the exit code.
-func run(args []string, stdout, stderr io.Writer) int {
-	output, code := usage, exitCorrect
-
-	in, err := parseArgs(args)
-
-	switch {
-	case err == nil:
-		output, code, err = in.check()
-	case errors.Is(err, flag.ErrHelp):
-		err = nil
-	default:
-		err = fmt.Errorf("%w\n\n%s", err, strings.TrimSuffix(usage, "\n"))
-	}
-
-	if err == nil && output != "" {
-		_, err = io.WriteString(stdout, output)
+		return
 	}
 
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "refcheck:", err)
-
-		return exitFailure
+		fatal(fmt.Errorf("%w\n\n%s", err, usage))
 	}
 
-	return code
-}
-
-// input is what the arguments name.
-type input struct {
-	// versions are the paths of the versions of the document by flag.
-	versions map[string]string
-	files    []string
-}
-
-// The flags of the versions.
-const (
-	flagOld = "old"
-	flagNew = "new"
-)
-
-// parseArgs reads the arguments. The error is flag.ErrHelp if the user asks for
-// help.
-func parseArgs(args []string) (input, error) {
-	in := input{versions: map[string]string{}}
-
-	set := flag.NewFlagSet("refcheck", flag.ContinueOnError)
-	set.SetOutput(io.Discard)
-
-	for _, name := range []string{flagOld, flagNew} {
-		set.Func(name, "", func(path string) error {
-			if path == "" {
-				return errors.New("empty path")
-			}
-
-			if in.versions[name] != "" {
-				return errors.New("given twice")
-			}
-
-			in.versions[name] = path
-
-			return nil
-		})
+	versions, err := readVersions(args.oldPath, args.newPath)
+	if err != nil {
+		fatal(err)
 	}
 
-	if err := set.Parse(args); err != nil {
-		return input{}, err
-	}
-
-	if len(in.versions) == 0 {
-		return input{}, errors.New("neither -old nor -new is given")
-	}
-
-	in.files = set.Args()
-
-	if i := slices.Index(in.files, ""); i >= 0 {
-		return input{}, fmt.Errorf("empty path of file %d", i+1)
-	}
-
-	return in, nil
-}
-
-// check reads the files and returns the output and the exit code.
-func (in input) check() (string, int, error) {
-	var (
-		versions check.Versions
-		err      error
-	)
-
-	if versions.Old, err = readDocument(in.versions[flagOld]); err != nil {
-		return "", exitFailure, err
-	}
-
-	if versions.New, err = readDocument(in.versions[flagNew]); err != nil {
-		return "", exitFailure, err
-	}
-
-	if versions.Old != nil && versions.New != nil && versions.Old.ID() != versions.New.ID() {
-		return "", exitFailure, fmt.Errorf("two different documents: %s is %s, %s is %s",
-			in.versions[flagOld], versions.Old.ID(), in.versions[flagNew], versions.New.ID())
-	}
-
-	files := make([]check.File, 0, len(in.files))
-
-	for _, path := range in.files {
-		content, readErr := os.ReadFile(path) //nolint:gosec // The user names the files.
-		if readErr != nil {
-			return "", exitFailure, readErr
-		}
-
-		files = append(files, check.File{Path: path, Content: content})
+	files, err := readFiles(args.files)
+	if err != nil {
+		fatal(err)
 	}
 
 	report, err := check.Run(versions, files)
 	if err != nil {
-		return "", exitFailure, err
+		fatal(err)
 	}
+
+	output(report.String())
 
 	if len(report.Problems) > 0 {
-		return report.String(), exitWrong, nil
+		os.Exit(exitWrong)
+	}
+}
+
+// output prints the text to stdout. Without a text nothing can fail.
+func output(text string) {
+	if text == "" {
+		return
 	}
 
-	return report.String(), exitCorrect, nil
+	if _, err := os.Stdout.WriteString(text); err != nil {
+		fatal(err)
+	}
+}
+
+// fatal prints the error to stderr and ends the program.
+func fatal(err error) {
+	_, _ = fmt.Fprintln(os.Stderr, "refcheck:", err)
+
+	os.Exit(exitFailure)
+}
+
+// arguments are the arguments of the command line. A path of a version is empty
+// if the version is not given.
+type arguments struct {
+	oldPath, newPath string
+	files            []string
+}
+
+// parseArgs reads the arguments. The error is flag.ErrHelp if the user asks for
+// help.
+func parseArgs(list []string) (arguments, error) {
+	var args arguments
+
+	set := flag.NewFlagSet("refcheck", flag.ContinueOnError)
+	set.SetOutput(io.Discard)
+	set.Func("old", "", setOnce(&args.oldPath))
+	set.Func("new", "", setOnce(&args.newPath))
+
+	if err := set.Parse(list); err != nil {
+		return arguments{}, err
+	}
+
+	if args.oldPath == "" && args.newPath == "" {
+		return arguments{}, errors.New("neither -old nor -new is given")
+	}
+
+	args.files = set.Args()
+
+	if i := slices.Index(args.files, ""); i >= 0 {
+		return arguments{}, fmt.Errorf("empty path of file %d", i+1)
+	}
+
+	return args, nil
+}
+
+// setOnce returns the function of a flag that sets the path. It refuses an empty
+// path and a second one.
+func setOnce(path *string) func(string) error {
+	return func(value string) error {
+		if value == "" {
+			return errors.New("empty path")
+		}
+
+		if *path != "" {
+			return errors.New("given twice")
+		}
+
+		*path = value
+
+		return nil
+	}
+}
+
+// readVersions reads the versions of the document.
+func readVersions(oldPath, newPath string) (check.Versions, error) {
+	before, err := readDocument(oldPath)
+	if err != nil {
+		return check.Versions{}, err
+	}
+
+	after, err := readDocument(newPath)
+	if err != nil {
+		return check.Versions{}, err
+	}
+
+	if before != nil && after != nil && before.ID() != after.ID() {
+		return check.Versions{}, fmt.Errorf("two different documents: %s is %s, %s is %s",
+			oldPath, before.ID(), newPath, after.ID())
+	}
+
+	return check.Versions{Old: before, New: after}, nil
 }
 
 // readDocument reads a version of the document. It returns nil if the version
@@ -186,4 +175,20 @@ func readDocument(path string) (*design.Document, error) {
 	}
 
 	return doc, nil
+}
+
+// readFiles reads the files that may refer to the document.
+func readFiles(paths []string) ([]check.File, error) {
+	files := make([]check.File, 0, len(paths))
+
+	for _, path := range paths {
+		content, err := os.ReadFile(path) //nolint:gosec // The user names the files.
+		if err != nil {
+			return nil, err
+		}
+
+		files = append(files, check.File{Path: path, Content: content})
+	}
+
+	return files, nil
 }

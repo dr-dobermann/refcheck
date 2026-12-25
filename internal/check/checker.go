@@ -1,7 +1,9 @@
 package check
 
 import (
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/dr-dobermann/refcheck/internal/design"
 	"github.com/dr-dobermann/refcheck/internal/godecl"
@@ -49,17 +51,9 @@ func (c *checker) check(file File) error {
 		return err
 	}
 
-	// declarations are read when the first name is needed.
-	var declarations *godecl.File
-
-	// last are the lines of this file that the groups got last.
-	last := make([]int, len(c.groups))
+	refs = slices.DeleteFunc(refs, func(r reference.Reference) bool { return r.ID != c.id() })
 
 	for _, ref := range refs {
-		if ref.ID != c.id() {
-			continue
-		}
-
 		message, err := c.message(ref)
 		if err != nil {
 			return err
@@ -69,40 +63,60 @@ func (c *checker) check(file File) error {
 			c.report.Problems = append(c.report.Problems,
 				Problem{Path: file.Path, Line: ref.Line, Message: message})
 		}
+	}
 
-		for i := range c.groups {
-			if last[i] == ref.Line || !c.affected(i, ref) {
+	return c.addAffected(file, refs)
+}
+
+// addAffected adds the references of one file to the groups that affect them. A
+// group gets every line once.
+func (c *checker) addAffected(file File, refs []reference.Reference) error {
+	name := declarationNames(file)
+
+	for i := range c.groups {
+		last := 0
+
+		for _, ref := range refs {
+			if ref.Line == last || !c.affected(i, ref) {
 				continue
 			}
 
-			last[i] = ref.Line
-			found := Reference{Path: file.Path, Line: ref.Line}
+			last = ref.Line
 
-			if strings.HasSuffix(file.Path, ".go") {
-				if declarations == nil {
-					declarations = godecl.Parse(file.Content)
-				}
-
-				if found.Declaration, err = declarations.Name(ref.Line); err != nil {
-					return err
-				}
+			declaration, err := name(ref.Line)
+			if err != nil {
+				return err
 			}
 
-			c.groups[i].References = append(c.groups[i].References, found)
+			c.groups[i].References = append(c.groups[i].References,
+				Reference{Path: file.Path, Line: ref.Line, Declaration: declaration})
 		}
 	}
 
 	return nil
 }
 
+// declarationNames returns a function that names the declaration at a line of
+// the file. Go files are parsed at its first call, other files have no names.
+func declarationNames(file File) func(line int) (string, error) {
+	if !strings.HasSuffix(file.Path, ".go") {
+		return func(int) (string, error) { return "", nil }
+	}
+
+	parse := sync.OnceValue(func() *godecl.File { return godecl.Parse(file.Content) })
+
+	return func(line int) (string, error) { return parse().Name(line) }
+}
+
 // affected tells whether the reference belongs to the group.
 func (c *checker) affected(group int, ref reference.Reference) bool {
-	switch {
-	case ref.Problem != reference.None:
+	if ref.Problem != reference.None {
 		return false
-	case ref.Place == nil:
-		return group == len(c.changes)
-	default:
-		return group < len(c.changes) && c.changes[group].Affects(*ref.Place)
 	}
+
+	if ref.Place == nil {
+		return group == len(c.changes)
+	}
+
+	return group < len(c.changes) && c.changes[group].Affects(*ref.Place)
 }
