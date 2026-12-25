@@ -1,5 +1,10 @@
 # refcheck
 
+[![check](https://github.com/dr-dobermann/refcheck/actions/workflows/check.yml/badge.svg?branch=master)](https://github.com/dr-dobermann/refcheck/actions/workflows/check.yml)
+[![Go version](https://img.shields.io/github/go-mod/go-version/dr-dobermann/refcheck)](go.mod)
+[![Go Reference](https://pkg.go.dev/badge/github.com/dr-dobermann/refcheck.svg)](https://pkg.go.dev/github.com/dr-dobermann/refcheck)
+[![License](https://img.shields.io/github/license/dr-dobermann/refcheck)](LICENSE)
+
 Code often says why it is written so: `// ADR-07.02, §3.1, item 4`. The document
 changes, the code does not, and nobody notices.
 
