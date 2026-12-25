@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Document ID | SAD-001 |
-| Status | Draft |
+| Status | Accepted |
 | Version | v.2.0 |
-| Date | 2026-12-24 |
+| Date | 2026-12-25 |
 | Owner | Ruslan Gabitov |
 
 ---
@@ -131,4 +131,4 @@ flowchart TD
 |---|---|---|---|
 | v.1.0 | 2026-12-24 | Ruslan Gabitov | Initial version. |
 | v.1.1 | 2026-12-24 | Ruslan Gabitov | Appendices are sections; one reference may name several points; ranges and repeated section numbers are errors; items and rows that cannot be named belong to the own text of the section; what the requirements document settles is named. |
-| v.2.0 | 2026-12-24 | Ruslan Gabitov | One document per run; git and the choice of files move to a script; change lists, marks and the conditions on the status of a document are dropped; the declaration of a Go reference is named; the course of a check, its reports by file and its outcome are decided (§3.4). |
+| v.2.0 | 2026-12-25 | Ruslan Gabitov | One document per run; git and the choice of files move to a script; change lists, marks and the conditions on the status of a document are dropped; the declaration of a Go reference is named; the course of a check, its reports by file and its outcome are decided (§3.4). |

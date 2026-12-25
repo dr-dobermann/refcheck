@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Document ID | SRD-001 |
-| Status | Draft |
+| Status | Accepted |
 | Version | v.2.0 |
-| Date | 2026-12-24 |
+| Date | 2026-12-25 |
 | Owner | Ruslan Gabitov |
 | Implements | SAD-001 v.2.0 |
 
@@ -382,6 +382,9 @@ None.
 | `dc91435` | The script with its tests, CI, the README |
 | `06bc8ac` | Repairs after the independent review: ranges with spaces (§3.3, item 3), the message about a skipped comparison (§3.6, item 3) |
 | `4b26eaf` | Repair after the second pass: one meaning of a digit in the script, the parser and the comparison (§3.3, item 1) |
+| `ab08660` | `main` reads from top to bottom |
+| `07056a4` | `internal/criteria`; every file is checked and reported on its own, the option `-v` (§3.7, §5) |
+| `d9e2aa6` | Repairs after the review of the new structure: one form of the line about an unknown document, the number of files with wrong references |
 
 Results against §9:
 
