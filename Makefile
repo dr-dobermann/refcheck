@@ -13,10 +13,11 @@ COVER_EXCLUDE_LINES ?=
 COVER_EXCLUDE_PATHS ?=
 
 # The installer is saved first: in a pipe a failed download would go unnoticed.
+# It comes from the tag of the linter: the one on master may be broken.
 tools:
 	@mkdir -p bin
 	curl -sSfL -o bin/install-golangci-lint.sh \
-		https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh
+		https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh
 	sh bin/install-golangci-lint.sh -b "$(GOBIN)" $(GOLANGCI_LINT_VERSION)
 	$(GO) install github.com/dr-dobermann/covercheck/cmd/covercheck@$(COVERCHECK_VERSION)
 .PHONY: tools
