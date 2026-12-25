@@ -1,0 +1,49 @@
+name: check
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The coverage gate and the script need the common ancestor.
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Install tools
+        run: make tools
+
+      - name: Lint
+        run: make lint
+
+      - name: Build
+        run: make build
+
+      - name: Test with race detector
+        run: make test
+
+      - name: Coverage of the changed lines
+        if: github.event_name == 'pull_request'
+        run: make cover-check
+
+      - name: References to design documents
+        run: make refs
+
+      - name: Vulnerability scan
+        run: make vuln

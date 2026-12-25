@@ -1,0 +1,150 @@
+// Command refcheck checks the references from files to one design document.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"slices"
+
+	"github.com/dr-dobermann/refcheck/internal/check"
+	"github.com/dr-dobermann/refcheck/internal/criteria"
+)
+
+// Exit codes besides 0 (SRD-001, FR-9).
+const (
+	exitWrong   = 1
+	exitFailure = 2
+)
+
+const usage = `Usage: refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...]
+
+Checks the references from the files to one design document. Prints a report for
+every file with findings: one line per wrong reference, path:line: message, and
+with both versions every changed or removed point that the file refers to, its
+old and new text and the places.
+
+  -old <file>  the old version of the document
+  -new <file>  the new version of the document; without it the document is
+               removed, and every reference to it is wrong
+  -v           also name the files without findings and count all the files
+
+A file that cannot be checked does not stop the others.
+
+Exit codes: 0 without wrong references, 1 with wrong references, 2 if anything
+could not be checked.
+`
+
+func main() {
+	log.SetFlags(0)
+	log.SetPrefix("refcheck: ")
+
+	args, err := parseArgs(os.Args[1:])
+	if err != nil {
+		fatal(err)
+	}
+
+	rules, err := criteria.Read(args.oldPath, args.newPath)
+	if err != nil {
+		fatal(err)
+	}
+
+	result, err := check.Run(rules, args.files,
+		check.Options{Reports: os.Stdout, Failures: log.Default(), Verbose: args.verbose})
+	if err != nil {
+		fatal(err)
+	}
+
+	if args.verbose {
+		output(result.String())
+	}
+
+	if result.Failed > 0 {
+		os.Exit(exitFailure)
+	}
+
+	if result.Wrong > 0 {
+		os.Exit(exitWrong)
+	}
+}
+
+// output prints the text to stdout.
+func output(text string) {
+	if _, err := os.Stdout.WriteString(text); err != nil {
+		fatal(err)
+	}
+}
+
+// fatal prints the error to stderr and ends the program.
+func fatal(err error) {
+	log.Print(err)
+	os.Exit(exitFailure)
+}
+
+// arguments are the arguments of the command line. A path of a version is empty
+// if the version is not given.
+type arguments struct {
+	oldPath, newPath string
+	files            []string
+	verbose          bool
+}
+
+// parseArgs reads the arguments. An error contains the help. If the user asks
+// for the help, parseArgs prints it and ends the program.
+func parseArgs(list []string) (arguments, error) {
+	var args arguments
+
+	set := flag.NewFlagSet("refcheck", flag.ContinueOnError)
+	set.SetOutput(io.Discard)
+	set.BoolVar(&args.verbose, "v", false, "")
+	set.Func("old", "", setOnce(&args.oldPath))
+	set.Func("new", "", setOnce(&args.newPath))
+
+	err := set.Parse(list)
+	if errors.Is(err, flag.ErrHelp) {
+		output(usage)
+		os.Exit(0)
+	}
+
+	if err != nil {
+		return arguments{}, withHelp(err)
+	}
+
+	if args.oldPath == "" && args.newPath == "" {
+		return arguments{}, withHelp(errors.New("neither -old nor -new is given"))
+	}
+
+	args.files = set.Args()
+
+	if i := slices.Index(args.files, ""); i >= 0 {
+		return arguments{}, withHelp(fmt.Errorf("empty path of file %d", i+1))
+	}
+
+	return args, nil
+}
+
+// withHelp adds the help to an error in the arguments.
+func withHelp(err error) error {
+	return fmt.Errorf("%w\n\n%s", err, usage)
+}
+
+// setOnce returns the function of a flag that sets the path. It refuses an empty
+// path and a second one.
+func setOnce(path *string) func(string) error {
+	return func(value string) error {
+		if value == "" {
+			return errors.New("empty path")
+		}
+
+		if *path != "" {
+			return errors.New("given twice")
+		}
+
+		*path = value
+
+		return nil
+	}
+}

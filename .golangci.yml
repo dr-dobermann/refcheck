@@ -1,0 +1,82 @@
+version: "2"
+run:
+  concurrency: 4
+  go: "1.27"
+  tests: false
+  allow-parallel-runners: true
+linters:
+  default: none
+  enable:
+    - asciicheck
+    - depguard
+    - dupl
+    - errcheck
+    - funlen
+    - gochecknoinits
+    - gocognit
+    - goconst
+    - gocritic
+    - gocyclo
+    - goprintffuncname
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nakedret
+    - nolintlint
+    - prealloc
+    - revive
+    - staticcheck
+    - unconvert
+    - unused
+    - whitespace
+  settings:
+    depguard:
+      rules:
+        # Only the model of a document knows the Markdown parser.
+        markdown:
+          files: ["!${config-path}/internal/design/*.go"]
+          deny:
+            - pkg: github.com/yuin/goldmark
+              desc: only internal/design parses Markdown
+    funlen:
+      lines: 100
+      statements: 50
+    gocritic:
+      disabled-checks:
+        - ruleguard
+        - unnamedResult
+        - whyNoLint
+        - commentedOutCode
+        - hugeParam
+      enabled-tags:
+        - diagnostic
+        - performance
+        - experimental
+        - opinionated
+    gocyclo:
+      min-complexity: 15
+    govet:
+      enable:
+        - shadow
+        - fieldalignment
+        - nilness
+        - printf
+        - shift
+        - unreachable
+        - unusedresult
+    misspell:
+      locale: US
+    nestif:
+      min-complexity: 4
+    staticcheck:
+      checks:
+        - all
+  exclusions:
+    presets: []
+    paths:
+      - _test\.go
+output:
+  formats:
+    text:
+      path: stdout
