@@ -89,7 +89,7 @@ is enough to correct that file. A file without findings is not mentioned; with
 
 ```text
 config.yaml: nothing to report
-Files: 3 processed, 1 with findings, 1 failed
+Files: 3 processed, 1 with findings (1 with wrong references), 1 failed
 ```
 
 A file that cannot be read is named on stderr and does not stop the others.

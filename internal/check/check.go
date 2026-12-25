@@ -34,11 +34,13 @@ type Result struct {
 
 // String returns the line with the numbers (SRD-001, §5).
 func (r Result) String() string {
-	return fmt.Sprintf("Files: %d processed, %d with findings, %d failed\n", r.Processed, r.Findings, r.Failed)
+	return fmt.Sprintf("Files: %d processed, %d with findings (%d with wrong references), %d failed\n",
+		r.Processed, r.Findings, r.Wrong, r.Failed)
 }
 
 // Run checks every file on its own. A file that cannot be checked does not stop
-// the others. The error tells that nothing can be reported.
+// the others. The error tells that a parameter is invalid, and then nothing is
+// checked, or that the reports cannot be written to the end.
 func Run(rules *criteria.Criteria, files []string, options Options) (Result, error) {
 	if rules == nil {
 		return Result{}, errors.New("Run: nil criteria")

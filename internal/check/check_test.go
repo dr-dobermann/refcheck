@@ -113,7 +113,7 @@ func TestFiles_SRD001_T8(t *testing.T) {
 }
 
 func TestResult_SRD001_T8(t *testing.T) {
-	assert.Equal(t, "Files: 4 processed, 3 with findings, 1 failed\n",
+	assert.Equal(t, "Files: 4 processed, 3 with findings (2 with wrong references), 1 failed\n",
 		Result{Processed: 4, Findings: 3, Wrong: 2, Failed: 1}.String())
 }
 
@@ -137,7 +137,12 @@ func TestOutputFailure_SRD001_T8(t *testing.T) {
 }
 
 func TestInvalidParameters_SRD001_T9(t *testing.T) {
-	r, out := rules(t, doc, ""), Options{Reports: io.Discard, Failures: log.Default()}
+	r := rules(t, doc, "")
+	write(t, "a", "ADR-1")
+
+	var reports, failures strings.Builder
+
+	out := Options{Reports: &reports, Failures: log.New(&failures, "", 0), Verbose: true}
 
 	for want, call := range map[string]func() (Result, error){
 		"Run: nil criteria":           func() (Result, error) { return Run(nil, nil, out) },
@@ -146,7 +151,12 @@ func TestInvalidParameters_SRD001_T9(t *testing.T) {
 		"Run: empty path of file 1":   func() (Result, error) { return Run(r, []string{"", "a"}, out) },
 		"Run: empty path of file 2":   func() (Result, error) { return Run(r, []string{"a", ""}, out) },
 	} {
-		_, err := call()
+		got, err := call()
 		assert.EqualError(t, err, want)
+		assert.Empty(t, got, want)
 	}
+
+	// The parameters are checked before the first file.
+	assert.Empty(t, reports.String())
+	assert.Empty(t, failures.String())
 }

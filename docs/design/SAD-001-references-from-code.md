@@ -106,7 +106,7 @@ flowchart TD
 1. The document gives the **criteria**: which references are wrong and which changes affect them. The criteria know nothing of the files, and no file changes them. If the document cannot be read, nothing is checked.
 2. The criteria are applied to every file of the list on its own. The choice of the files is not a part of this step (§3.3).
 3. The **report** of a file has its wrong references, the changes that affect it with the old and the new text, and their places. It is shown as a whole as soon as the file is checked, and is enough to correct the file without the reports of the others.
-4. A file without wrong and without affected references is not mentioned. On request it is named too, together with the numbers of files that were checked, that have a report and that failed.
+4. A file without wrong and without affected references is not mentioned. On request it is named too, together with the numbers of files that were checked, that have a report, that have wrong references and that failed.
 5. A file that cannot be checked is named with the reason, and the check goes on.
 6. The outcome of the whole check is one of three: **incomplete**, if the references of any file or to any document could not be checked, whatever has been found; otherwise **wrong references**; otherwise **clean**. The script takes the worst outcome of its runs.
 7. The same files and versions give the same output in the same order.

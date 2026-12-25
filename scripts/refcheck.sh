@@ -5,8 +5,8 @@
 # Usage: refcheck.sh [<main branch>]    (default: master)
 #
 # The exit code is 0 without wrong references, 1 with wrong references and 2 or
-# more if anything could not be checked. Needs refcheck in PATH, bash 4.4 or newer and
-# git with PCRE.
+# more if the references of a file or to a document could not be checked. Needs
+# refcheck in PATH, bash 4.4 or newer and git with PCRE.
 
 # What a repository adapts. The lists are pathspecs of git.
 docs=docs/design
@@ -103,7 +103,7 @@ while IFS= read -r -d '' path && IFS= read -r -d '' line && IFS= read -r id; do
   if [[ -f $tmp/files/$id ]]; then
     printf '%s\0' "$path" >>"$tmp/files/$id"
   else
-    printf '%s:%s:%s: no such document\n' "$path" "$line" "$id"
+    printf '%s:%s: %s: no such document\n' "$path" "$line" "$id"
   fi
 done <"$tmp/found" >"$tmp/unknown"
 

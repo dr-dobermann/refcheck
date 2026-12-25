@@ -150,7 +150,7 @@ The script works in the root of the repository, wherever it is started, so every
 2. The old versions are taken from the common ancestor of `HEAD` and the main branch, the new ones from the working copy: files that git tracks and files that it neither tracks nor ignores. If the ancestor has no documents directory, there are no old versions.
 3. The identifier of a document is taken from its first line that starts with `#`; a `.md` file without an `id` of §3.3 and a colon there is not a document and is skipped. Versions are matched by the identifier. Two new documents with one identifier are reported to stderr, the references to it are not checked, the other documents are, and the code is at least 2 (SAD-001 v.2.0, §3.4, item 6). Two old documents with one identifier give no old version, and stderr says so: which of them a reference meant is unknown. The code does not change then: the references are checked against the new version, and otherwise the branch that repairs the documents could not pass.
 4. For every identifier the files of `code` that contain it are found by `git grep`, among the files that git tracks and those that it neither tracks nor ignores, without binary ones, and the utility is started with the versions that exist and these files. Without such files it is not started.
-5. The same files are searched for identifiers by the rule of §3.3, item 1. One that neither version of any document has is reported as `path:line:identifier: no such document` and gives the code 1.
+5. The same files are searched for identifiers by the rule of §3.3, item 1. One that neither version of any document has is reported as `path:line: identifier: no such document`, in the form of §5, and gives the code 1.
 6. The exit code is the highest one of all runs and of items 3 and 5. A failed run of the utility is reported to stderr and does not stop the others; what it has printed about the files that it could check is printed. A failure of git or of the utility never counts as an empty result: the code is then at least 2.
 
 ### 3.7. Packages
@@ -324,7 +324,7 @@ ADR-01, §2: removed
   retry.go:7  func Pause
 ```
 
-With `-v` a file without wrong and without affected references has a line instead of a report, `path: nothing to report`, also if it has correct references. The last line of the output is `Files: 3 processed, 1 with findings, 1 failed`: all the given files, those with a report and those that could not be read. After an error of FR-1 there is no such line.
+With `-v` a file without wrong and without affected references has a line instead of a report, `path: nothing to report`, also if it has correct references. The last line of the output is `Files: 3 processed, 1 with findings (1 with wrong references), 1 failed`: all the given files, those with a report, those among them with wrong references, on which the exit code depends, and those that could not be read. After an error of FR-1 there is no such line.
 
 The line of a file that cannot be read goes to stderr: `refcheck: open client.go: no such file or directory`.
 
@@ -386,7 +386,7 @@ None.
 Results against §9:
 
 1. All tests pass with the race detector, the linter and the scan for vulnerabilities report nothing. Before every review each rule of the milestone was broken once; every such change makes a test fail.
-2. The lowest coverage of a function is 81.8 %; of the changed lines 98.8 % are covered. The script is tested as a whole, without a measure of coverage.
+2. The lowest coverage of a function is 81.8 %; of the changed lines 98.2 % are covered. The script is tested as a whole, without a measure of coverage.
 3. The script passes on this repository. The CI job has not run yet: it starts with the first pull request.
 4. The branch `feat/srd-003-approvals` of `idp`, with the exclusion of `*_test.go` removed: 0.5 seconds, 218 wrong references. 216 contain a version and 2 name the invented document `ADR-000` of a test. In the copy with the versions removed, the changed items 2 and 4 and the removed row `profile` of ADR-07.02, §3.1 gave the seven references to §3.1 that a manual search found, and not the references to item 3.
 5. The README covers all the points.

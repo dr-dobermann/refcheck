@@ -205,10 +205,10 @@ func TestExitCodes_SRD001_T8(t *testing.T) {
 		"old, no files": {args: []string{"-old", "old.md"}},
 		"verbose": {
 			args: []string{"-v", "-new", "new.md", "retry.go", "all.go"}, code: 1,
-			stdout: exampleProblems + "all.go: nothing to report\nFiles: 2 processed, 1 with findings, 0 failed\n",
+			stdout: exampleProblems + "all.go: nothing to report\nFiles: 2 processed, 1 with findings (1 with wrong references), 0 failed\n",
 		},
 		"verbose, no files": {
-			args: []string{"-new", "new.md", "-v"}, stdout: "Files: 0 processed, 0 with findings, 0 failed\n",
+			args: []string{"-new", "new.md", "-v"}, stdout: "Files: 0 processed, 0 with findings (0 with wrong references), 0 failed\n",
 		},
 		"help":         {args: []string{"-h"}, stdout: usage},
 		"long help":    {args: []string{"--help"}, stdout: usage},
@@ -235,7 +235,7 @@ func TestIncomplete_SRD001_T8(t *testing.T) {
 
 	code, stdout, stderr = call("-v", "-new", "new.md", "absent.go", "new.md")
 	assert.Equal(t, 2, code)
-	assert.Equal(t, "new.md: nothing to report\nFiles: 2 processed, 0 with findings, 1 failed\n", stdout)
+	assert.Equal(t, "new.md: nothing to report\nFiles: 2 processed, 0 with findings (0 with wrong references), 1 failed\n", stdout)
 	assert.Equal(t, absent, stderr)
 }
 
@@ -246,7 +246,12 @@ func TestHelp_SRD001_T8(t *testing.T) {
 	for _, want := range []string{
 		"Usage: refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...] ",
 		"-old <file> the old version of the document",
-		"-new <file> the new version of the document; without it the document is removed",
+		"-new <file> the new version of the document; without it the document is removed, and every reference to it is wrong",
+		"-v also name the files without findings and count all the files",
+		"Prints a report for every file with findings: one line per wrong reference, path:line: message, " +
+			"and with both versions every changed or removed point that the file refers to, " +
+			"its old and new text and the places.",
+		"A file that cannot be checked does not stop the others.",
 		"Exit codes: 0 without wrong references, 1 with wrong references, 2 if anything could not be checked.",
 	} {
 		assert.Contains(t, help, want)
