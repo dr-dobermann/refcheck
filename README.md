@@ -57,7 +57,7 @@ code=(. ":!$docs" ':!*.md' ':!*.pb.go')
 ## Check of one document
 
 ```text
-refcheck [-old <file>] [-new <file>] [--] [<file>...]
+refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...]
 ```
 
 At least one version is required. With `-new` only, the references are checked.
@@ -83,11 +83,22 @@ ADR-01, §2: removed
 
 For Go files the name of the declaration follows the line number.
 
+Every file with findings has its own report, which ends with an empty line and
+is enough to correct that file. A file without findings is not mentioned; with
+`-v` it is, and the last line counts the files:
+
+```text
+config.yaml: nothing to report
+Files: 3 processed, 1 with findings, 1 failed
+```
+
+A file that cannot be read is named on stderr and does not stop the others.
+
 | Exit code | Meaning |
 | :--- | :--- |
 | 0 | No wrong references. Changed points do not count as an error. |
 | 1 | There are wrong references. |
-| 2 | The check could not run: a wrong argument, a file that cannot be read. |
+| 2 | Something could not be checked, whatever else is found: a wrong argument, a file that cannot be read. |
 
 ## References
 

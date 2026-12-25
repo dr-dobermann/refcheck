@@ -5,7 +5,7 @@
 # Usage: refcheck.sh [<main branch>]    (default: master)
 #
 # The exit code is 0 without wrong references, 1 with wrong references and 2 or
-# more if the check could not run. Needs refcheck in PATH, bash 4.4 or newer and
+# more if anything could not be checked. Needs refcheck in PATH, bash 4.4 or newer and
 # git with PCRE.
 
 # What a repository adapts. The lists are pathspecs of git.
@@ -89,12 +89,6 @@ index "$tmp/new.list" "" >"$tmp/new.ids"
 
 status=0
 
-for id in $(cut -f 1 "$tmp/new.ids" | sort | uniq -d); do
-  echo "$id: the identifier is used by several documents: $(paths "$tmp/new.ids" "$id" | paste -s -d , | sed 's/,/, /g')"
-  status=1
-done
-((status == 0)) || exit "$status"
-
 # Every identifier in the code as "path NUL line NUL identifier". There are two
 # searches, since --untracked leaves out a tracked file that .gitignore names.
 git_list "$tmp/found" grep -znoIP -e "$identifier" -- "${code[@]}"
@@ -114,13 +108,19 @@ while IFS= read -r -d '' path && IFS= read -r -d '' line && IFS= read -r id; do
 done <"$tmp/found" >"$tmp/unknown"
 
 while IFS= read -r id; do
+  old=$(paths "$tmp/old.ids" "$id")
+  new=$(paths "$tmp/new.ids" "$id")
+  if [[ $new == *$'\n'* ]]; then
+    echo "refcheck.sh: $id: not checked, several documents have the identifier: ${new//$'\n'/, }" >&2
+    ((status >= 2)) || status=2
+    continue
+  fi
+
   [[ -s $tmp/files/$id ]] || continue
   sort -zu "$tmp/files/$id" >"$tmp/list"
   mapfile -d '' -t files <"$tmp/list"
 
   versions=()
-  old=$(paths "$tmp/old.ids" "$id")
-  new=$(paths "$tmp/new.ids" "$id")
   if [[ $old == *$'\n'* && -n $new ]]; then
     echo "refcheck.sh: $id: no comparison, several old documents have the identifier" >&2
   elif [[ -n $old ]]; then
@@ -128,20 +128,14 @@ while IFS= read -r id; do
   fi
   [[ -n $new ]] && versions+=(-new "$new")
 
+  # The reports of the files that could be checked are printed in any case.
   result=0
-  refcheck "${versions[@]}" -- "${files[@]}" >"$tmp/output" || result=$?
-  if ((result > 1)); then
-    echo "refcheck.sh: the check of $id failed" >&2
-  # The results of two documents are divided by an empty line.
-  elif [[ -s $tmp/output ]]; then
-    [[ -s $tmp/printed ]] && echo
-    tee "$tmp/printed" <"$tmp/output"
-  fi
+  refcheck "${versions[@]}" -- "${files[@]}" || result=$?
+  ((result <= 1)) || echo "refcheck.sh: the check of $id failed" >&2
   ((result <= status)) || status=$result
 done <"$tmp/ids"
 
 if [[ -s $tmp/unknown ]]; then
-  [[ -s $tmp/printed ]] && echo
   sort -u "$tmp/unknown" | sort -s -t : -k 1,1 -k 2,2n
   ((status > 0)) || status=1
 fi

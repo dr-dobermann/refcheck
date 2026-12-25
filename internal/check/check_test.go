@@ -1,250 +1,152 @@
 package check
 
 import (
+	"errors"
+	"io"
+	"log"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dr-dobermann/refcheck/internal/design"
+	"github.com/dr-dobermann/refcheck/internal/criteria"
 )
 
-// retries is the document of most tests.
-const retries = `# ADR-1: Retries
-
-## 1. Policy
-
-1. One.
-2. Two.
-
-## 2. Tables
-
-| Name | Meaning |
-|---|---|
-| Gate | a |
-| Twice | c |
-| Twice | d |
-
-3. A.
-
-Text.
-
-3. B.
-
-## 3. Same
-
-1. One.
-
-| Name |
-|---|
-| Gate |
-
-## 3. Same
-
-## Appendix A. Fields
-
-1. One.
-`
-
-// document parses a version of a document; an empty text gives none.
-func document(t *testing.T, text string) *design.Document {
+// write writes a file and returns its path. A file without a text is not
+// written and has no path.
+func write(t *testing.T, path, text string) string {
 	t.Helper()
 
 	if text == "" {
-		return nil
+		return ""
 	}
 
-	doc, ok := design.Parse([]byte(text))
-	require.True(t, ok)
+	require.NoError(t, os.WriteFile(path, []byte(text), 0o600))
 
-	return doc
+	return path
 }
 
-// messages checks one file and returns the messages.
-func messages(t *testing.T, code, before, after string) []string {
+// rules returns the criteria of two texts in a new current directory.
+func rules(t *testing.T, before, after string) *criteria.Criteria {
 	t.Helper()
+	t.Chdir(t.TempDir())
 
-	report, err := Run(Versions{Old: document(t, before), New: document(t, after)},
-		[]File{{Path: "a.go", Content: []byte(code)}})
+	c, err := criteria.Read(write(t, "old.md", before), write(t, "new.md", after))
 	require.NoError(t, err)
 
-	found := []string{}
-	for _, p := range report.Problems {
-		found = append(found, p.Message)
-	}
-
-	return found
+	return c
 }
 
-func TestVersions_SRD001_T1(t *testing.T) {
-	const (
-		before = "# ADR-1: A\n\n## 1. Kept\n\n## 2. Removed\n"
-		after  = "# ADR-1: A\n\n## 1. Kept\n\n## 3. Added\n"
-		code   = "ADR-1\nADR-1, §1\nADR-1, §2\nADR-1, §3\nADR-1 v.1"
-		gone   = "ADR-1: no such document"
-		form   = "ADR-1: a reference must not contain a version"
-	)
-
-	assert.Equal(t, []string{"ADR-1, §2: no such section", form}, messages(t, code, before, after))
-	assert.Equal(t, []string{"ADR-1, §2: no such section", form}, messages(t, code, "", after))
-	assert.Equal(t, []string{gone, gone, gone, gone, form}, messages(t, code, before, ""))
-
-	report, err := Run(Versions{New: document(t, after)}, nil)
-	require.NoError(t, err)
-	assert.Empty(t, report)
+// writer counts the writes.
+type writer struct {
+	text   strings.Builder
+	writes int
 }
 
-func TestMessages_SRD001_T7(t *testing.T) {
-	for code, want := range map[string]string{
-		"ADR-1 v.2, §1":             "ADR-1: a reference must not contain a version",
-		"ADR-1, §1-2":               "ADR-1, §1: a range is not allowed, name every point",
-		"ADR-1, §1, items 1-2":      "ADR-1, §1, item 1: a range is not allowed, name every point",
-		"ADR-1, §1, item 1, 2":      `ADR-1, §1, item 1: write several items as "items 1 and 2"`,
-		"ADR-1 §1":                  "ADR-1: a comma is required before the place",
-		"ADR-1, §1.9":               "ADR-1, §1.9: no such section",
-		"ADR-1, Appendix B":         "ADR-1, Appendix B: no such section",
-		"ADR-1, §1, item 9":         "ADR-1, §1, item 9: no such item",
-		"ADR-1, Appendix A, item 9": "ADR-1, Appendix A, item 9: no such item",
-		"ADR-1, §2, row Gate G0 is": "ADR-1, §2, row Gate G0: no such row",
-		"ADR-1, §2, row polciy). The": `ADR-1, §2, row: no row of the section matches ` +
-			`"polciy). The"`,
-		"// ADR-1, §2, row\n// No name": "ADR-1, §2, row: no row of the section matches the text on the next line",
-		"ADR-1, §2, item 3":             "ADR-1, §2, item 3: the place is ambiguous, refer to the section",
-		"ADR-1, §2, row Twice":          "ADR-1, §2, row Twice: the place is ambiguous, refer to the section",
-		"ADR-1, §3":                     "ADR-1, §3: the place is ambiguous, refer to the document",
+func (w *writer) Write(p []byte) (int, error) {
+	w.writes++
+
+	return w.text.Write(p)
+}
+
+const (
+	doc     = "# ADR-1: A\n\n## 1. B\n\nold\n"
+	docNew  = "# ADR-1: A\n\n## 1. B\n\nnew\n"
+	section = "ADR-1, §1: changed\n- ## 1. B\n-\n- old\n+ ## 1. B\n+\n+ new\n"
+	wrong   = ":1: ADR-1, §9: no such section\n\n"
+)
+
+func TestFiles_SRD001_T8(t *testing.T) {
+	r := rules(t, doc, docNew)
+	write(t, "wrong.go", "ADR-1, §9")
+	write(t, "affected.go", "ADR-1, §1")
+	write(t, "both.go", "ADR-1, §9\nADR-1, §1")
+	write(t, "correct.go", "ADR-2, §1")
+	require.NoError(t, os.Mkdir("dir", 0o700))
+
+	both := "both.go:1: ADR-1, §9: no such section\n\n" + section + "  both.go:2\n\n"
+	affected := section + "  affected.go:1\n\n"
+
+	for name, c := range map[string]struct {
+		files                      []string
+		reports, details, failures string
+		want                       Result
+		writes, detailed           int
+	}{
+		"none":    {},
+		"nothing": {files: []string{"correct.go"}, details: "correct.go: nothing to report\n", want: Result{Processed: 1}, detailed: 1},
+		"all in order": {
+			files:   []string{"wrong.go", "both.go", "correct.go", "affected.go", "wrong.go"},
+			reports: "wrong.go" + wrong + both + affected + "wrong.go" + wrong,
+			details: "wrong.go" + wrong + both + "correct.go: nothing to report\n" + affected + "wrong.go" + wrong,
+			want:    Result{Processed: 5, Findings: 4, Wrong: 3}, writes: 4, detailed: 5,
+		},
+		"failures around": {
+			files:   []string{"absent.go", "wrong.go", "dir", "affected.go", "none.go"},
+			reports: "wrong.go" + wrong + affected, details: "wrong.go" + wrong + affected,
+			failures: "open absent.go: no such file or directory\nread dir: is a directory\nopen none.go: no such file or directory\n",
+			want:     Result{Processed: 5, Findings: 2, Wrong: 1, Failed: 3}, writes: 2, detailed: 2,
+		},
 	} {
-		before := strings.Replace(retries, "| Gate | a |", "| Gate | a |\n| Gate G0 | b |", 1)
-		assert.Equal(t, []string{want}, messages(t, code, before, retries), code)
+		for _, verbose := range []bool{false, true} {
+			var (
+				reports  writer
+				failures strings.Builder
+			)
+
+			got, err := Run(r, c.files, Options{Reports: &reports, Failures: log.New(&failures, "", 0), Verbose: verbose})
+			require.NoError(t, err, name)
+			assert.Equal(t, c.want, got, name)
+			assert.Equal(t, c.failures, failures.String(), name)
+
+			want, writes := c.reports, c.writes
+			if verbose {
+				want, writes = c.details, c.detailed
+			}
+
+			assert.Equal(t, want, reports.text.String(), name)
+			assert.Equal(t, writes, reports.writes, name)
+		}
 	}
 }
 
-func TestOrderOfConditions_SRD001_T7(t *testing.T) {
-	const repeated = "ADR-1, §3: the place is ambiguous, refer to the document"
-
-	for code, want := range map[string]string{
-		"ADR-1, §9-10":           "ADR-1, §9: a range is not allowed, name every point",
-		"ADR-1, §9, item 9":      "ADR-1, §9: no such section",
-		"ADR-1, §9, row No":      "ADR-1, §9: no such section",
-		"ADR-1, §3, item 1":      repeated,
-		"ADR-1, §3, item 9":      repeated,
-		"ADR-1, §3, row Gate":    repeated,
-		"ADR-1, §3, row Nothing": repeated,
-	} {
-		assert.Equal(t, []string{want}, messages(t, code, "", retries), code)
-	}
-
-	for _, code := range []string{"ADR-1, §1, item 1", "ADR-1, §9, item 9", "ADR-1, §2, row No"} {
-		assert.Equal(t, []string{"ADR-1: no such document"}, messages(t, code, retries, ""), code)
-	}
+func TestResult_SRD001_T8(t *testing.T) {
+	assert.Equal(t, "Files: 4 processed, 3 with findings, 1 failed\n",
+		Result{Processed: 4, Findings: 3, Wrong: 2, Failed: 1}.String())
 }
 
-func TestRowName_SRD001_T7(t *testing.T) {
-	const prefix = "ADR-1, §2, row: no row of the section matches "
+type failingWriter struct{ writes int }
 
-	limit := strings.Repeat("я", 40)
+func (w *failingWriter) Write([]byte) (int, error) {
+	w.writes++
 
-	for text, want := range map[string]string{
-		"Gates":            `"Gates"`,
-		limit:              `"` + limit + `"`,
-		limit + "x":        `"` + limit + `…"`,
-		`a "b"`:            `"a "b""`,
-		"No, ADR-1, §1, x": `"No, ADR-1, §1, x"`,
-	} {
-		assert.Equal(t, []string{prefix + want}, messages(t, "// ADR-1, §2, row "+text, "", retries), text)
-	}
-
-	table := func(names ...string) string {
-		return "# ADR-1: A\n\n## 2. B\n\n| N |\n|---|\n| " + strings.Join(names, " |\n| ") + " |\n"
-	}
-
-	// "Gate" alone is ambiguous here, so only the longest name is correct.
-	twice := table("Gate", "Gate", "Gate G0")
-
-	for _, code := range []string{"row Gate G0 is", "row Gate\n// G0 is", "row\n// Gate G0"} {
-		assert.Empty(t, messages(t, "// ADR-1, §2, "+code, "", twice), code)
-	}
-
-	assert.Equal(t, []string{"ADR-1, §2, row Gate: the place is ambiguous, refer to the section"},
-		messages(t, "ADR-1, §2, row Gate G1", "", twice))
-
-	// The longest name may be that of the old version.
-	removed := []string{"ADR-1, §2, row Gate G0: no such row"}
-	assert.Equal(t, removed, messages(t, "ADR-1, §2, row Gate G0", table("Gate", "Gate G0"), table("Gate")))
-	assert.Equal(t, removed, messages(t, "ADR-1, §2, row Gate G0", table("Gate G0"), table("Other")))
-
-	// The longest name may also be that of the new version.
-	assert.Empty(t, messages(t, "ADR-1, §2, row Gate G0", table("Gate"), twice))
-
-	// A version where the section is repeated gives no names and hides none.
-	repeated := table("Gate G0") + "\n## 2. C\n"
-	assert.Empty(t, messages(t, "ADR-1, §2, row Gate G0", repeated, table("Gate")))
-	assert.Equal(t, []string{"ADR-1, §2: the place is ambiguous, refer to the document"},
-		messages(t, "ADR-1, §2, row Gate", table("Gate"), repeated))
+	return 0, errors.New("disk is full")
 }
 
-func TestOtherDocuments_SRD001_T7(t *testing.T) {
-	const code = "ADR-2 v.1; ADR-2, §1-2; SAD-1, §9; ADR-1.1, §2, row Gate; ADR-2, §2, row Gate, and §9-10"
+func TestOutputFailure_SRD001_T8(t *testing.T) {
+	r := rules(t, doc, docNew)
+	write(t, "a.go", "ADR-1, §9")
 
-	assert.Empty(t, messages(t, code, "", retries))
-	assert.Empty(t, messages(t, code, retries, ""))
+	var out failingWriter
 
-	// The rows of this document say nothing about a row of another one.
-	named := "# ADR-1: A\n\n## 2. B\n\n| N |\n|---|\n| ADR-1, §9 |\n"
-	assert.Equal(t, []string{"ADR-1, §9: no such section"},
-		messages(t, "ADR-2, §2, row ADR-1, §9", "", named))
-}
-
-func TestCorrect_SRD001_T7(t *testing.T) {
-	assert.Empty(t, messages(t, `
-		// ADR-1; ADR-1, §1; ADR-1, §1, item 2; ADR-1, §1, items 1 and 2.
-		// ADR-1, §2, row Gate, and §1; ADR-1, Appendix A, item 1.
-		// ADR-1, §1,
-		// item 2.
-	`, "", retries))
-	assert.Empty(t, messages(t, "", "", retries))
-}
-
-func TestOrder_SRD001_T8(t *testing.T) {
-	files := []File{
-		{Path: "z.go", Content: []byte("ADR-1, §9 ADR-1, §8\nADR-1, §7")},
-		{Path: "b.go", Content: []byte("\n\nADR-1, §9\n\n\n\n\n\n\nADR-1, §8")},
-		{Path: "z.go", Content: []byte("ADR-1, §9")},
-	}
-
-	const text = ": no such section"
-
-	want := []Problem{
-		{Path: "z.go", Line: 1, Message: "ADR-1, §9" + text},
-		{Path: "z.go", Line: 1, Message: "ADR-1, §8" + text},
-		{Path: "z.go", Line: 2, Message: "ADR-1, §7" + text},
-		{Path: "b.go", Line: 3, Message: "ADR-1, §9" + text},
-		{Path: "b.go", Line: 10, Message: "ADR-1, §8" + text},
-		{Path: "z.go", Line: 1, Message: "ADR-1, §9" + text},
-	}
-
-	for range 2 {
-		report, err := Run(Versions{New: document(t, retries)}, files)
-		require.NoError(t, err)
-		assert.Equal(t, want, report.Problems)
-	}
+	_, err := Run(r, []string{"a.go", "a.go"}, Options{Reports: &out, Failures: log.Default()})
+	assert.EqualError(t, err, "disk is full")
+	assert.Equal(t, 1, out.writes)
 }
 
 func TestInvalidParameters_SRD001_T9(t *testing.T) {
-	one, two := document(t, "# ADR-1: A"), document(t, "# ADR-2: A")
+	r, out := rules(t, doc, ""), Options{Reports: io.Discard, Failures: log.Default()}
 
-	_, err := Run(Versions{}, nil)
-	assert.EqualError(t, err, "Run: invalid versions: neither an old nor a new version")
-
-	_, err = Run(Versions{Old: one, New: two}, nil)
-	assert.EqualError(t, err, "Run: invalid versions: the old version is ADR-1, the new one is ADR-2")
-
-	_, err = Run(Versions{New: one}, []File{{Path: "a.go"}, {}})
-	assert.EqualError(t, err, "Run: empty path of file 2")
-
-	_, err = Run(Versions{Old: &design.Document{}, New: one}, nil)
-	assert.EqualError(t, err, "Run: invalid versions: the old version has no identifier")
-
-	_, err = Run(Versions{New: &design.Document{}}, nil)
-	assert.EqualError(t, err, "Run: invalid versions: the new version has no identifier")
+	for want, call := range map[string]func() (Result, error){
+		"Run: nil criteria":           func() (Result, error) { return Run(nil, nil, out) },
+		"Run: nil writer of reports":  func() (Result, error) { return Run(r, nil, Options{Failures: out.Failures}) },
+		"Run: nil logger of failures": func() (Result, error) { return Run(r, nil, Options{Reports: io.Discard}) },
+		"Run: empty path of file 1":   func() (Result, error) { return Run(r, []string{"", "a"}, out) },
+		"Run: empty path of file 2":   func() (Result, error) { return Run(r, []string{"a", ""}, out) },
+	} {
+		_, err := call()
+		assert.EqualError(t, err, want)
+	}
 }

@@ -147,7 +147,7 @@ func TestChanged_SRD001_T2(t *testing.T) {
 	r.commit()
 	r.passes(0, "")
 
-	want := changed + "  a.go:3  func F\n  b b.yaml:1\n  имя.sql:1\n"
+	want := changed + "  a.go:3  func F\n\n" + changed + "  b b.yaml:1\n\n" + changed + "  имя.sql:1\n\n"
 
 	// Not committed, in the index, committed on a branch.
 	r.write("docs/design/one.md", oneNew)
@@ -186,18 +186,18 @@ func TestDocuments_SRD001_T2(t *testing.T) {
 		code   int
 		want   string
 	}{
-		"removed": {func(r *repo) { r.git("rm", "-q", "docs/design/one.md") }, 1, "a.go:1: ADR-1: no such document\n"},
+		"removed": {func(r *repo) { r.git("rm", "-q", "docs/design/one.md") }, 1, "a.go:1: ADR-1: no such document\n\n"},
 		"deleted without git": {
 			func(r *repo) { require.NoError(r.t, os.Remove(filepath.Join(r.dir, "docs/design/one.md"))) },
-			1, "a.go:1: ADR-1: no such document\n",
+			1, "a.go:1: ADR-1: no such document\n\n",
 		},
 		"renamed": {func(r *repo) {
 			r.git("mv", "docs/design/one.md", "docs/design/sub.md")
 			r.write("docs/design/sub.md", oneNew)
-		}, 0, changed + "  a.go:1\n"},
+		}, 0, changed + "  a.go:1\n\n"},
 		"point removed": {
 			func(r *repo) { r.write("docs/design/one.md", "# ADR-1: One\n\n## 2. B\n\nsame\n") },
-			1, "a.go:1: ADR-1, §1: no such section\n\n" + removed + "  a.go:1\n",
+			1, "a.go:1: ADR-1, §1: no such section\n\n" + removed + "  a.go:1\n\n",
 		},
 		"new and untracked":  {func(r *repo) { r.write("docs/design/two.md", two, "b.go", "// ADR-2, §1\n") }, 0, ""},
 		"new and ignored":    {func(r *repo) { r.write(".gitignore", "two.md\n", "docs/design/two.md", two, "b.go", "// ADR-2\n") }, 1, "b.go:1:ADR-2: no such document\n"},
@@ -211,7 +211,6 @@ func TestDocuments_SRD001_T2(t *testing.T) {
 		"nothing to check":     {func(r *repo) { r.git("rm", "-q", "a.go") }, 0, ""},
 		"text before a title":  {func(r *repo) { r.write("docs/design/two.md", "text\n\n"+two, "b.go", "// ADR-2\n") }, 0, ""},
 		"space in the path":    {func(r *repo) { r.write("docs/design/a b/два.md", two, "b.go", "// ADR-2\n") }, 0, ""},
-		"one identifier twice": {func(r *repo) { r.write("docs/design/b.md", one, "b.go", "// ADR-7\n") }, 1, "ADR-1: the identifier is used by several documents: docs/design/b.md, docs/design/one.md\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -251,7 +250,32 @@ func TestTwiceBefore_SRD001_T2(t *testing.T) {
 	assert.Equal(t, "refcheck.sh: ADR-1: no comparison, several old documents have the identifier\n", errs)
 
 	r.git("rm", "-q", "docs/design/one.md")
-	r.passes(1, "a.go:1: ADR-1: no such document\n")
+	r.passes(1, "a.go:1: ADR-1: no such document\n\n")
+}
+
+// Two documents with one identifier are not checked, the others are.
+func TestTwice_SRD001_T2(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.write("docs/design/one.md", one, "docs/design/two.md", two, "docs/design/zero.md", "# ADR-0: Z\n",
+		"a.go", "// ADR-0, §1 ADR-1, §9\n// ADR-2, §9\n// ADR-7\n")
+	r.commit()
+	r.write("docs/design/b.md", one)
+
+	const message = "refcheck.sh: ADR-1: not checked, several documents have the identifier: docs/design/b.md, docs/design/one.md\n"
+
+	code, out, errs := r.script(".")
+	assert.Equal(t, 2, code)
+	assert.Equal(t, "a.go:1: ADR-0, §1: no such section\n\na.go:2: ADR-2, §9: no such section\n\na.go:3:ADR-7: no such document\n", out)
+	assert.Equal(t, message, errs)
+
+	// Also without references to them.
+	r.write("a.go", "")
+	code, out, errs = r.script(".")
+	assert.Equal(t, 2, code)
+	assert.Empty(t, out)
+	assert.Equal(t, message, errs)
 }
 
 func TestFiles_SRD001_T2(t *testing.T) {
@@ -268,7 +292,7 @@ func TestFiles_SRD001_T2(t *testing.T) {
 		"no.txt", "xADR-9 яADR-9 ADR-9я ADR-9.1x ADR-9-1 file_ADR-9\n",
 		"half.txt", "ADR-7½\n",
 		"words.txt", "(ADR-9), ADR-9.1. ADR-9\nSAD-3 ADR-1\n\n\n\n\n\n\n\nADR-9\n")
-	r.passes(1, "-dash.go:1: ADR-1, §9: no such section\nforced.go:1: ADR-1, §8: no such section\n"+
+	r.passes(1, "-dash.go:1: ADR-1, §9: no such section\n\nforced.go:1: ADR-1, §8: no such section\n\n"+
 		"untracked.go:1: ADR-1, §9: no such section\n\n"+
 		"forced.go:2:ADR-8: no such document\nhalf.txt:1:ADR-7: no such document\n"+
 		"words.txt:1:ADR-9.1: no such document\nwords.txt:1:ADR-9: no such document\n"+
@@ -296,7 +320,7 @@ func TestConflict_SRD001_T2(t *testing.T) {
 	r.passes(0, "")
 }
 
-// Several results are divided by one empty line and come in the order of the
+// Several results come in the order of the
 // identifiers; one wrong document does not stop the others.
 func TestSeveral_SRD001_T2(t *testing.T) {
 	t.Parallel()
@@ -307,7 +331,7 @@ func TestSeveral_SRD001_T2(t *testing.T) {
 	r.commit()
 	r.write("docs/design/one.md", oneNew, "docs/design/two.md", strings.Replace(two, "old", "new", 1))
 	r.passes(1, "a.go:4: ADR-1, §5: no such section\n\n"+changed+"  a.go:1\n\n"+
-		strings.Replace(changed, "ADR-1", "ADR-2", 1)+"  a.go:3\n")
+		strings.Replace(changed, "ADR-1", "ADR-2", 1)+"  a.go:3\n\n")
 }
 
 func TestFailures_SRD001_T2(t *testing.T) {
@@ -360,7 +384,7 @@ func TestFailures_SRD001_T2(t *testing.T) {
 
 	code, out, errs := r.script(".")
 	assert.Equal(t, 5, code)
-	assert.Equal(t, "b.go:1: ADR-2, §7: no such section\n\nb.go:3:ADR-8: no such document\n", out)
+	assert.Equal(t, "half\nb.go:1: ADR-2, §7: no such section\n\nb.go:3:ADR-8: no such document\n", out)
 	assert.Equal(t, "refcheck.sh: the check of ADR-1 failed\nrefcheck.sh: the check of ADR-3 failed\n", errs)
 	require.NoError(t, os.Remove(filepath.Join(r.dir, "docs/design/three.md")))
 

@@ -1,6 +1,8 @@
-package check
+package criteria
 
 import (
+	"errors"
+
 	"github.com/dr-dobermann/refcheck/internal/design"
 	"github.com/dr-dobermann/refcheck/internal/reference"
 )
@@ -30,21 +32,32 @@ var (
 	}
 )
 
-// message tells what is wrong with a reference to the document. It returns an
-// empty string for a correct one.
-func (v Versions) message(ref reference.Reference) (string, error) {
-	switch {
-	case ref.Problem != reference.None:
+// Problem tells what is wrong with a reference. It returns an empty string for a
+// correct one and for one to another document.
+func (c *Criteria) Problem(ref reference.Reference) (string, error) {
+	if c == nil {
+		return "", errors.New("Criteria.Problem: nil criteria")
+	}
+
+	if ref.ID != c.id() {
+		return "", nil
+	}
+
+	if ref.Problem != reference.None {
 		return notation(ref.ID, ref.Place) + ": " + ofForm[ref.Problem], nil
-	case v.New == nil:
+	}
+
+	if c.after == nil {
 		return ref.ID + ": no such document", nil
-	case ref.Place == nil:
+	}
+
+	if ref.Place == nil {
 		return "", nil
 	}
 
 	section := design.Place{Kind: design.KindSection, Section: ref.Place.Section}
 
-	text, err := v.resolve(section)
+	text, err := c.resolve(section)
 	if err != nil || text != "" || ref.Place.Kind == design.KindSection {
 		return text, err
 	}
@@ -54,13 +67,13 @@ func (v Versions) message(ref reference.Reference) (string, error) {
 			quote(ref.RowText), nil
 	}
 
-	return v.resolve(*ref.Place)
+	return c.resolve(*ref.Place)
 }
 
 // resolve tells what is wrong with the place in the new version, or returns an
 // empty string.
-func (v Versions) resolve(place design.Place) (string, error) {
-	match, err := v.New.Find(place)
+func (c *Criteria) resolve(place design.Place) (string, error) {
+	match, err := c.after.Find(place)
 	if err != nil || match == design.Unique {
 		return "", err
 	}
@@ -70,7 +83,7 @@ func (v Versions) resolve(place design.Place) (string, error) {
 		texts = ambiguous
 	}
 
-	return notation(v.id(), &place) + ": " + texts[place.Kind], nil
+	return notation(c.id(), &place) + ": " + texts[place.Kind], nil
 }
 
 // notation returns the reference as it is written in code.

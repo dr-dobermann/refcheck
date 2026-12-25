@@ -1,100 +1,123 @@
-// Package check resolves the references of files to one design document
-// and finds those that a change of the document affects (SRD-001, FR-6, FR-7).
+// Package check applies the criteria of a design document to files (SAD-001,
+// §3.4). It knows nothing of the document.
 package check
 
 import (
 	"errors"
 	"fmt"
+	"io"
+	"log"
+	"os"
 	"slices"
 
-	"github.com/dr-dobermann/refcheck/internal/design"
+	"github.com/dr-dobermann/refcheck/internal/criteria"
+	"github.com/dr-dobermann/refcheck/internal/reference"
 )
 
-// Versions are the versions of one document. One of them may be nil: a new
-// document has no old version, a removed one has no new version.
-type Versions struct {
-	Old, New *design.Document
+// Options tell where the results go.
+type Options struct {
+	// Reports gets the report of every file in one write.
+	Reports io.Writer
+	// Failures gets the reason for every file that could not be checked.
+	Failures *log.Logger
+	// Verbose also reports the files without findings.
+	Verbose bool
 }
 
-// File is a file that may refer to the document.
-type File struct {
-	// Path is printed as it is.
-	Path    string
-	Content []byte
+// Result has the numbers of files.
+type Result struct {
+	// Processed are all the files, Findings those with wrong or affected
+	// references, Wrong those with wrong ones, and Failed those that could not
+	// be checked.
+	Processed, Findings, Wrong, Failed int
 }
 
-// Run checks the references of the files to the document. References to other
-// documents are ignored.
-func Run(versions Versions, files []File) (Report, error) {
-	if err := versions.validate(); err != nil {
-		return Report{}, fmt.Errorf("Run: invalid versions: %w", err)
+// String returns the line with the numbers (SRD-001, §5).
+func (r Result) String() string {
+	return fmt.Sprintf("Files: %d processed, %d with findings, %d failed\n", r.Processed, r.Findings, r.Failed)
+}
+
+// Run checks every file on its own. A file that cannot be checked does not stop
+// the others. The error tells that nothing can be reported.
+func Run(rules *criteria.Criteria, files []string, options Options) (Result, error) {
+	if rules == nil {
+		return Result{}, errors.New("Run: nil criteria")
 	}
 
-	c := checker{Versions: versions}
+	if options.Reports == nil {
+		return Result{}, errors.New("Run: nil writer of reports")
+	}
 
-	if versions.Old != nil && versions.New != nil {
-		if err := c.compare(); err != nil {
-			return Report{}, err
+	if options.Failures == nil {
+		return Result{}, errors.New("Run: nil logger of failures")
+	}
+
+	if i := slices.Index(files, ""); i >= 0 {
+		return Result{}, fmt.Errorf("Run: empty path of file %d", i+1)
+	}
+
+	var result Result
+
+	for _, path := range files {
+		found, err := checkFile(rules, path, options)
+		if err != nil {
+			return Result{}, err
 		}
+
+		result.add(found)
 	}
 
-	for i, file := range files {
-		if file.Path == "" {
-			return Report{}, fmt.Errorf("Run: empty path of file %d", i+1)
-		}
-
-		if err := c.check(file); err != nil {
-			return Report{}, fmt.Errorf("%s: %w", file.Path, err)
-		}
-	}
-
-	// What affects no reference is not reported.
-	c.report.Groups = slices.DeleteFunc(c.groups, func(g Group) bool { return len(g.References) == 0 })
-
-	return c.report, nil
+	return result, nil
 }
 
-// validate tells what is wrong with the versions, or returns nil.
-func (v Versions) validate() error {
-	switch {
-	case v.Old == nil && v.New == nil:
-		return errors.New("neither an old nor a new version")
-	case v.Old != nil && v.Old.ID() == "":
-		return errors.New("the old version has no identifier")
-	case v.New != nil && v.New.ID() == "":
-		return errors.New("the new version has no identifier")
-	case v.Old != nil && v.New != nil && v.Old.ID() != v.New.ID():
-		return fmt.Errorf("the old version is %s, the new one is %s", v.Old.ID(), v.New.ID())
-	default:
-		return nil
-	}
+// add adds the numbers of another result.
+func (r *Result) add(other Result) {
+	r.Processed += other.Processed
+	r.Findings += other.Findings
+	r.Wrong += other.Wrong
+	r.Failed += other.Failed
 }
 
-// id returns the identifier of the document.
-func (v Versions) id() string {
-	if v.New != nil {
-		return v.New.ID()
+// checkFile checks one file and prints its report. The error tells that the
+// report cannot be written.
+func checkFile(rules *criteria.Criteria, path string, options Options) (Result, error) {
+	found, err := inspect(rules, path)
+	if err != nil {
+		options.Failures.Println(err)
+
+		return Result{Processed: 1, Failed: 1}, nil
 	}
 
-	return v.Old.ID()
+	if found.empty() && !options.Verbose {
+		return found.result(), nil
+	}
+
+	_, err = io.WriteString(options.Reports, found.String())
+
+	return found.result(), err
 }
 
-// rowNames returns the names of the rows of a section in both versions. With
-// the old names a reference to a removed row is not taken for one to a row with
-// a shorter name.
-func (v Versions) rowNames(id, section string) []string {
-	if id != v.id() {
-		return nil
+// inspect reads one file and compares its references with the criteria.
+func inspect(rules *criteria.Criteria, path string) (report, error) {
+	content, err := os.ReadFile(path) //nolint:gosec // The user names the file.
+	if err != nil {
+		return report{}, err
 	}
 
-	var names []string
-
-	for _, doc := range []*design.Document{v.Old, v.New} {
-		// The errors are a nil document and an empty section: no names.
-		if found, err := doc.RowNames(section); err == nil {
-			names = append(names, found...)
-		}
+	refs, err := reference.Find(content, rules.RowNames)
+	if err != nil {
+		return report{}, fmt.Errorf("%s: %w", path, err)
 	}
 
-	return names
+	found := report{path: path}
+
+	err = errors.Join(
+		found.addProblems(rules, refs),
+		found.addAffected(rules, refs, declarationNames(path, content)),
+	)
+	if err != nil {
+		return report{}, fmt.Errorf("%s: %w", path, err)
+	}
+
+	return found, nil
 }

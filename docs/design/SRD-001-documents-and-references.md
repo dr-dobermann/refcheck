@@ -386,7 +386,7 @@ None.
 Results against §9:
 
 1. All tests pass with the race detector, the linter and the scan for vulnerabilities report nothing. Before every review each rule of the milestone was broken once; every such change makes a test fail.
-2. The lowest coverage of a function is 85.7 %; of the changed lines 98.2 % are covered. The script is tested as a whole, without a measure of coverage.
+2. The lowest coverage of a function is 81.8 %; of the changed lines 98.8 % are covered. The script is tested as a whole, without a measure of coverage.
 3. The script passes on this repository. The CI job has not run yet: it starts with the first pull request.
 4. The branch `feat/srd-003-approvals` of `idp`, with the exclusion of `*_test.go` removed: 0.5 seconds, 218 wrong references. 216 contain a version and 2 name the invented document `ADR-000` of a test. In the copy with the versions removed, the changed items 2 and 4 and the removed row `profile` of ADR-07.02, §3.1 gave the seven references to §3.1 that a manual search found, and not the references to item 3.
 5. The README covers all the points.

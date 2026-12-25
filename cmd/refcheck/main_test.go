@@ -43,6 +43,7 @@ func Pause() {}
 	// exampleProblems are the lines without a comparison.
 	exampleProblems = `retry.go:7: ADR-01: a reference must not contain a version
 retry.go:7: ADR-01, §2: no such section
+
 `
 	exampleOutput = `retry.go:7: ADR-01: a reference must not contain a version
 retry.go:7: ADR-01, §2: no such section
@@ -58,6 +59,7 @@ ADR-01, §2: removed
 -
 - Every retry is logged.
   retry.go:7  func Pause
+
 `
 )
 
@@ -133,7 +135,7 @@ func TestArguments_SRD001_T1(t *testing.T) {
 		code, stdout, stderr := call(args...)
 		assert.Equal(t, 2, code, args)
 		assert.Empty(t, stdout, args)
-		assert.Equal(t, "refcheck: "+strings.TrimSpace(want)+"\n\n"+usage+"\n", stderr, args)
+		assert.Equal(t, "refcheck: "+strings.TrimSpace(want)+"\n\n"+usage, stderr, args)
 	}
 
 	// The other errors name the file.
@@ -144,9 +146,7 @@ func TestArguments_SRD001_T1(t *testing.T) {
 		"notes.md: not a design":          {"-new", "notes.md"},
 		"notes.md: not a design document": {"-old", "notes.md"},
 		"two different documents: other.md is ADR-02, new.md is ADR-01": {"-old", "other.md", "-new", "new.md"},
-		"open absent.go: ": {"-new", "new.md", "retry.go", "absent.go"},
-		"read dir:":        {"-new", "new.md", "retry.go", "dir"},
-		"open -old: ":      {"-new", "new.md", "retry.go", "-old", "old.md"},
+		"open absent.md: no": {"-new", "absent.md", "retry.go", "absent.go"},
 	} {
 		code, stdout, stderr := call(args...)
 		assert.Equal(t, 2, code, args)
@@ -164,7 +164,7 @@ func TestFileOrder_SRD001_T8(t *testing.T) {
 		require.NoError(t, os.WriteFile(name, []byte("ADR-01, §2"), 0o600))
 	}
 
-	const wrong = ":1: ADR-01, §2: no such section\n"
+	const wrong = ":1: ADR-01, §2: no such section\n\n"
 
 	for range 2 {
 		code, stdout, stderr := call("-new", "new.md", "--", "-x.go", "z.go", "a.go", "./z.go", "z.go")
@@ -197,15 +197,22 @@ func TestExitCodes_SRD001_T8(t *testing.T) {
 		"correct": {args: []string{"-new", "old.md", "new.md"}},
 		"changes only": {
 			args:   []string{"-old", "old.md", "-new", "new.md", "all.go"},
-			stdout: "ADR-01: changed\n  all.go:3  var x\n",
+			stdout: "ADR-01: changed\n  all.go:3  var x\n\n",
 		},
 		"new only":      {args: []string{"-new", "new.md", "retry.go"}, code: 1, stdout: exampleProblems},
 		"no files":      {args: []string{"-old", "old.md", "-new", "new.md"}},
-		"old only":      {args: []string{"-old", "old.md", "old.md"}, code: 1, stdout: "old.md:1: ADR-01: no such document\n"},
+		"old only":      {args: []string{"-old", "old.md", "old.md"}, code: 1, stdout: "old.md:1: ADR-01: no such document\n\n"},
 		"old, no files": {args: []string{"-old", "old.md"}},
-		"help":          {args: []string{"-h"}, stdout: usage + "\n"},
-		"long help":     {args: []string{"--help"}, stdout: usage + "\n"},
-		"help and all":  {args: []string{"-new", "new.md", "-h", "-zzz", "absent"}, stdout: usage + "\n"},
+		"verbose": {
+			args: []string{"-v", "-new", "new.md", "retry.go", "all.go"}, code: 1,
+			stdout: exampleProblems + "all.go: nothing to report\nFiles: 2 processed, 1 with findings, 0 failed\n",
+		},
+		"verbose, no files": {
+			args: []string{"-new", "new.md", "-v"}, stdout: "Files: 0 processed, 0 with findings, 0 failed\n",
+		},
+		"help":         {args: []string{"-h"}, stdout: usage},
+		"long help":    {args: []string{"--help"}, stdout: usage},
+		"help and all": {args: []string{"-new", "new.md", "-h", "-zzz", "absent"}, stdout: usage},
 	} {
 		code, stdout, stderr := call(c.args...)
 		assert.Equal(t, c.code, code, name)
@@ -214,15 +221,33 @@ func TestExitCodes_SRD001_T8(t *testing.T) {
 	}
 }
 
+// A file that cannot be checked hides nothing, and the code is 2 whatever else is
+// found.
+func TestIncomplete_SRD001_T8(t *testing.T) {
+	example(t)
+
+	const absent = "refcheck: open absent.go: no such file or directory\n"
+
+	code, stdout, stderr := call("-new", "new.md", "absent.go", "retry.go", "-old")
+	assert.Equal(t, 2, code)
+	assert.Equal(t, exampleProblems, stdout)
+	assert.Equal(t, absent+"refcheck: open -old: no such file or directory\n", stderr)
+
+	code, stdout, stderr = call("-v", "-new", "new.md", "absent.go", "new.md")
+	assert.Equal(t, 2, code)
+	assert.Equal(t, "new.md: nothing to report\nFiles: 2 processed, 0 with findings, 1 failed\n", stdout)
+	assert.Equal(t, absent, stderr)
+}
+
 func TestHelp_SRD001_T8(t *testing.T) {
 	_, help, _ := call("-h")
 	help = strings.Join(strings.Fields(help), " ")
 
 	for _, want := range []string{
-		"Usage: refcheck [-old <file>] [-new <file>] [--] [<file>...] ",
+		"Usage: refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...] ",
 		"-old <file> the old version of the document",
 		"-new <file> the new version of the document; without it the document is removed",
-		"Exit codes: 0 without wrong references, 1 with wrong references, 2 if the check could not run.",
+		"Exit codes: 0 without wrong references, 1 with wrong references, 2 if anything could not be checked.",
 	} {
 		assert.Contains(t, help, want)
 	}
@@ -236,7 +261,7 @@ func TestOutputFailure_SRD001_T8(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = readOnly.Close() })
 
-	for _, args := range [][]string{{"-h"}, {"-new", "new.md", "retry.go"}} {
+	for _, args := range [][]string{{"-h"}, {"-new", "new.md", "retry.go"}, {"-v", "-new", "new.md"}} {
 		var stderr strings.Builder
 
 		assert.Equal(t, 2, start(readOnly, &stderr, args...), args)
