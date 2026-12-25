@@ -34,15 +34,15 @@ The Go code of its branch `feat/srd-003-approvals` has 172 mentions of `SAD` and
 
 ### 2.1. Functional
 
-* **FR-1. Input.** `refcheck [-old <file>] [-new <file>] [--] [<code file>...]`: the old and the new version of one document and the code files. Both versions: wrong references and affected places are reported. `-new` only: wrong references. `-old` only: the document is removed, every reference to it is wrong, and no points are reported. No code files is valid input without output, but the versions are still read. Errors: neither version, an option given twice, an empty path, a version that is not a document (§3.2, item 1), versions with different identifiers, a file that cannot be read, a directory included. After an error nothing is printed about the other files. The options stand before the files: what follows the first file or `--` is a file, whatever it starts with.
-* **FR-2. Code files.** Every given file is read as text, whatever its name, in the order of the arguments; a file given twice is checked twice. A path is printed as it was given.
+* **FR-1. Input.** `refcheck [-v] [-old <file>] [-new <file>] [--] [<code file>...]`: the old and the new version of one document and the code files. Both versions: wrong references and affected places are reported. `-new` only: wrong references. `-old` only: the document is removed, every reference to it is wrong, and no points are reported. No code files is valid input without output, but the versions are still read. Errors: neither version, a version given twice, an empty path, a version that cannot be read or is not a document (§3.2, item 1), versions with different identifiers. After such an error no code file is checked, since there is nothing to check it against. The options stand before the files: what follows the first file or `--` is a file, whatever it starts with.
+* **FR-2. Code files.** Every given file is read as text, whatever its name, in the order of the arguments; a file given twice is checked twice. A path is printed as it was given. The files are checked independently (SAD-001 v.2.0, §3.4): one that cannot be read, a directory included, is reported and does not stop the others. The content and the report of only one file are held in memory at a time.
 * **FR-3. Points.** A document is parsed into points by the rules of §3.2.
 * **FR-4. Grammar.** References are found in code files by the grammar of §3.3. The problems of form are listed in §3.3, item 3. References to other documents than the given one are ignored, with their problems.
 * **FR-5. Continuation.** A line break inside a reference, together with the indentation of the next line and the longest comment marker it starts with, if any, counts as one space. If the next line starts with no marker, it may be code, so text after such a break that looks like a problem of form (§3.3, item 3) is none: the reference ends before it and is resolved as usual. A line that is empty, or has nothing but spaces and one comment marker, ends the reference. The markers are `///`, `//!`, `//`, `/**`, `/*`, `*`, `#`, `--`, `;`, `%` and `<!--`.
 * **FR-6. Resolution.** Every well-formed reference is resolved in the new version: the document exists, the section exists and its number is unique in the document, and the item or row exists and is unique in the section. The conditions are checked in this order, and only the first one that fails is reported: for an item of a section that is missing or repeated, that is the section. A row name is the longest name of the section's rows, in the old and the new version together, that the text after `row` starts with, not followed by a letter or a digit: `row Gate G0` keeps naming the row `Gate G0` after its removal and does not become `row Gate`.
-* **FR-7. Changes.** The versions are compared by §3.4. Every changed or removed point that affects at least one reference (SAD-001 v.2.0, §3.2, item 5) is reported with its old and new own text and the affected references. A reference to the whole document is reported once, not at every point. A reference with a problem of form is not affected by anything; a reference to a removed point is both wrong and affected.
+* **FR-7. Changes.** The versions are compared by §3.4. Every changed or removed point that affects at least one reference (SAD-001 v.2.0, §3.2, item 5) is reported with its old and new own text and the affected references, for every file on its own. A reference to the whole document is reported once in its file, not at every point. A reference with a problem of form is not affected by anything (SAD-001 v.2.0, §3.2, item 6); a reference to a removed point is both wrong and affected.
 * **FR-8. Declaration.** For a file with the ending `.go` the place of a reference includes the declaration of §3.5. A file that Go cannot parse gets no declarations and is not an error.
-* **FR-9. Output.** The output has the form of §5. The exit code is 0 without wrong references, 1 with wrong references, 2 if the utility could not do its work (FR-1, or output that cannot be written). Affected places have no influence on the exit code. The reason for the code 2 goes to stderr, everything else to stdout. Wrong arguments are explained together with the help. `-h` prints the help to stdout with the code 0, and the arguments after it are not looked at. If the reader of the output closes the pipe, the signal SIGPIPE ends the utility, as it ends other programs.
+* **FR-9. Output.** The output has the form of §5 and follows SAD-001 v.2.0, §3.4. The report of a file is written as a whole, right after the check of the file. A file without wrong and without affected references is not mentioned; with `-v` it gets a line of its own, and the last line of the output counts the files. The exit code is 2 if the utility could not do all its work (an error of FR-1, a code file that cannot be read, output that cannot be written), otherwise 1 with wrong references and 0 without them. Affected places have no influence on the exit code. The reasons for the code 2 go to stderr, everything else to stdout. If the output cannot be written, the utility stops. Wrong arguments are explained together with the help. `-h` prints the help to stdout with the code 0, and the arguments after it are not looked at. If the reader of the output closes the pipe, the signal SIGPIPE ends the utility, as it ends other programs.
 * **FR-10. Script.** `scripts/refcheck.sh [<main branch>]`, by default `master`, follows §3.6.
 
 ### 2.2. Non-functional
@@ -148,10 +148,10 @@ The script works in the root of the repository, wherever it is started, so every
 
    A repository adds an exclusion with its reason in a comment: files with invented identifiers (in the repository of the utility `*_test.go`), generated files. The default has no list of formats: of the 223 references in `idp`, 46 stand outside Go files, and a list would lose such places without a word.
 2. The old versions are taken from the common ancestor of `HEAD` and the main branch, the new ones from the working copy: files that git tracks and files that it neither tracks nor ignores. If the ancestor has no documents directory, there are no old versions.
-3. The identifier of a document is taken from its first line that starts with `#`; a `.md` file without an `id` of §3.3 and a colon there is not a document and is skipped. Versions are matched by the identifier. Two new documents with one identifier are reported, and the script ends with the code 1 before it starts the utility. Two old documents with one identifier give no old version, and stderr says so: which of them a reference meant is unknown.
+3. The identifier of a document is taken from its first line that starts with `#`; a `.md` file without an `id` of §3.3 and a colon there is not a document and is skipped. Versions are matched by the identifier. Two new documents with one identifier are reported to stderr, the references to it are not checked, the other documents are, and the code is at least 2 (SAD-001 v.2.0, §3.4, item 6). Two old documents with one identifier give no old version, and stderr says so: which of them a reference meant is unknown. The code does not change then: the references are checked against the new version, and otherwise the branch that repairs the documents could not pass.
 4. For every identifier the files of `code` that contain it are found by `git grep`, among the files that git tracks and those that it neither tracks nor ignores, without binary ones, and the utility is started with the versions that exist and these files. Without such files it is not started.
 5. The same files are searched for identifiers by the rule of §3.3, item 1. One that neither version of any document has is reported as `path:line:identifier: no such document` and gives the code 1.
-6. The exit code is the highest one of all runs and of items 3 and 5. A failed run of the utility is reported to stderr and does not stop the others. A failure of git or of the utility never counts as an empty result: the code is then at least 2.
+6. The exit code is the highest one of all runs and of items 3 and 5. A failed run of the utility is reported to stderr and does not stop the others; what it has printed about the files that it could check is printed. A failure of git or of the utility never counts as an empty result: the code is then at least 2.
 
 ### 3.7. Packages
 
@@ -160,10 +160,44 @@ The script works in the root of the repository, wherever it is started, so every
 | `internal/design` | Parses a document into points, finds a point by its place, compares two versions | goldmark |
 | `internal/reference` | Finds references in the text of a file, reports problems of form | `internal/design`, for the notation of a place |
 | `internal/godecl` | Finds the declaration of a line in a Go file | the standard library |
-| `internal/check` | Resolves references to one document, finds the affected ones, orders the results | the three above |
-| `cmd/refcheck` | Arguments, reading of files, output, exit code | `internal/check` |
+| `internal/criteria` | Reads the versions of the document and derives the criteria from them: whether a reference is wrong and which changes affect it. Knows nothing of the files that are checked | `internal/design`, `internal/reference` |
+| `internal/check` | Applies the criteria to a list of files: opens every file, prints its report, counts the results. Knows nothing of the document | `internal/criteria`, `internal/reference`, `internal/godecl` |
+| `cmd/refcheck` | Coordinates: arguments, the start of the two steps, the line with the numbers of files, exit code | `internal/criteria`, `internal/check` |
 
-Only `cmd/refcheck` reads files; the other packages take bytes and return values. The end of a row name is known only with the document at hand (FR-6), so `internal/reference` receives a function that takes an identifier and a section and returns the row names of that section in both versions together. A version where the section is missing or ambiguous adds none, and another identifier has none. If no name matches, the reference ends at `row` and carries the text after it, up to the end of the line where `row` stands, for the message.
+The flow of the data:
+
+```mermaid
+flowchart TD
+    A["arguments"] --> P["cmd/refcheck: parse the arguments"]
+    P -->|"paths of the versions"| C["internal/criteria: what to look for"]
+    P -->|"list of files, -v"| R["internal/check: go through the files"]
+    C -->|"criteria, only read"| R
+    R --> F1["check of file 1"]
+    R --> F2["check of file 2"]
+    R --> FN["check of file N"]
+    F1 -->|"result"| T["numbers of files"]
+    F2 -->|"result"| T
+    FN -->|"result"| T
+    T --> M["cmd/refcheck: exit code, with -v the numbers"]
+```
+
+The check of one file:
+
+```mermaid
+flowchart TD
+    O["open the file"] -->|"read"| S["find the references to the document"]
+    O -->|"failure"| E["stderr: file and reason"]
+    S --> Q["ask the criteria about every reference"]
+    Q -->|"wrong or affected"| W["stdout: report of the file, one write"]
+    Q -->|"nothing"| N["silence, with -v one line"]
+    E --> RF["result: failed"]
+    W --> RW["result: findings, wrong or only affected"]
+    N --> RN["result: nothing"]
+```
+
+The checks of the files share only the criteria, which they do not change. They run one after another. A parallel run would need no other design, but it has to keep the order of the reports (NFR-2).
+
+The end of a row name is known only with the document at hand (FR-6), so `internal/reference` receives a function that takes an identifier and a section and returns the row names of that section in both versions together. A version where the section is missing or ambiguous adds none, and another identifier has none. If no name matches, the reference ends at `row` and carries the text after it, up to the end of the line where `row` stands, for the message.
 
 ---
 
@@ -218,7 +252,9 @@ Only `cmd/refcheck` reads files; the other packages take bytes and return values
 
 ## 5. Output
 
-The wrong references come first, one line each: `path:line: message`. Then come the changed and removed points, each as a group after an empty line; without wrong references the output starts with the first group. Points stand in the order of the new version; a removed point stands after the point that preceded it in the old version, or first if there was none. The group of the whole document is the last. References stand in the order of the files and of the text; a place that several equal references share is printed once per group.
+Every file with wrong or affected references has a report that ends with an empty line. The reports stand in the order of the files.
+
+In a report the wrong references come first, one line each: `path:line: message`. Then come the changed and removed points that affect a reference of the file, each as a group; an empty line stands before every group except one that starts the report. Points stand in the order of the new version; a removed point stands after the point that preceded it in the old version, or first if there was none. The group of the whole document is the last. References stand in the order of the text; a place that several equal references share is printed once per group.
 
 | Problem | Message |
 | :--- | :--- |
@@ -269,7 +305,7 @@ const Limit = 3
 func Pause() {}
 ```
 
-`refcheck -old old.md -new new.md retry.go` prints the following and exits with 1:
+`refcheck -old old.md -new new.md retry.go` prints the following with an empty line at the end and exits with 1:
 
 ```text
 retry.go:7: ADR-01: a reference must not contain a version
@@ -288,20 +324,24 @@ ADR-01, §2: removed
   retry.go:7  func Pause
 ```
 
+With `-v` a file without wrong and without affected references has a line instead of a report, `path: nothing to report`, also if it has correct references. The last line of the output is `Files: 3 processed, 1 with findings, 1 failed`: all the given files, those with a report and those that could not be read. After an error of FR-1 there is no such line.
+
+The line of a file that cannot be read goes to stderr: `refcheck: open client.go: no such file or directory`.
+
 ---
 
 ## 6. Tests
 
 | ID | Covers | What is asserted |
 | :--- | :--- | :--- |
-| T-1 | FR-1 | Each combination of versions, with and without code files; every error of FR-1, with the argument or the file in it. |
-| T-2 | FR-10 | In temporary git repositories: a document that is new, changed, removed, renamed, untracked, excluded, and one whose documents directory is new; two documents with one identifier; an identifier without a document; files of code, tests, configuration and data; files that are untracked, ignored, binary, excluded by `code`, with spaces and letters outside ASCII in the name; a run from a subdirectory; a failure of git and of the utility gives at least 2; `git status` does not change. |
+| T-1 | FR-1 | Each combination of versions, with and without code files; every error of FR-1, with the argument or the file in it, after which no code file is checked. |
+| T-2 | FR-10 | In temporary git repositories: a document that is new, changed, removed, renamed, untracked, excluded, and one whose documents directory is new; two new documents with one identifier, with a third one that is still checked; two old ones; an identifier without a document; files of code, tests, configuration and data; files that are untracked, ignored, binary, excluded by `code`, with spaces and letters outside ASCII in the name; a run from a subdirectory; a failure of git and of the utility gives at least 2, and the reports of the files that could be checked are printed; `git status` does not change. |
 | T-3 | FR-7 | For every kind of point: changed, removed, added, moved, ambiguous in one of the versions. Every step of §3.4, item 4, and the order of the steps. Affected references: to the point, to each section around it, to the document; not affected: to a neighbour and to a point inside. |
 | T-4 | FR-3 | Every heading form of §3.2, a section closed by a heading without a number, list numbering by position, a list and a table nested in another block, a name with markup, an empty name, repeated numbers and names, a heading inside a code block. |
 | T-5 | FR-4 | Every production of the grammar, every problem of form, identifiers inside file names, `\u00a7`, punctuation after a number. |
 | T-6 | FR-5 | A break at every position of a reference where a space is allowed, for every comment marker; an empty comment line ends the reference; the line number is that of the identifier. |
 | T-7 | FR-6 | Every message of §5; the longest of two row names with a common start, also when only the old version has it; a row name split between lines; references to another document give nothing. |
-| T-8 | FR-2, FR-9, NFR-1, NFR-2 | The example of §5 byte for byte; exit codes 0, 1 and 2 and the streams; the order of points and references; equal output of two runs. |
+| T-8 | FR-2, FR-9, NFR-1, NFR-2 | The example of §5 byte for byte; exit codes 0, 1 and 2 and the streams; the order of files, points and references; equal output of two runs. A file that cannot be read as the first, a middle and the last one: the others are reported and the code is 2, also with wrong references. A report is one write. `-v`: the line of a file without findings, the numbers of files, also without files; without `-v` neither. Output that cannot be written stops the run. |
 | T-9 | NFR-4 | Every exported function rejects invalid parameters with an error that names the function and the parameter. |
 | T-10 | FR-8 | Every row of §3.5; the first and the last line of a declaration and the lines next to them; a file that Go cannot parse. |
 
@@ -315,7 +355,7 @@ None.
 
 ## 8. References
 
-* **SAD-001 v.2.0** (`docs/design/SAD-001-references-from-code.md`): the rules of documents, points and references, the comparison of versions and the division of work.
+* **SAD-001 v.2.0** (`docs/design/SAD-001-references-from-code.md`): the rules of documents, points and references, the comparison of versions, the division of work and the course of a check.
 
 ---
 
