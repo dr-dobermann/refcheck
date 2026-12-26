@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Document ID | SAD-001 |
-| Status | Accepted |
-| Version | v.2.0 |
-| Date | 2026-12-25 |
+| Status | Draft |
+| Version | v.2.1 |
+| Date | 2026-12-26 |
 | Owner | Ruslan Gabitov |
 
 ---
@@ -13,7 +13,7 @@
 ## 1. Requirements
 
 1. A reference from code names a decision, not an edition of it: code always follows the current text of the document.
-2. After a document changes, every place in code that refers to a changed or removed point is shown together with the old and the new text, so that only these places have to be checked.
+2. After a document changes, every place in code that refers to a changed or removed point is shown together with the text of the point in each version that has it, so that only these places have to be checked.
 3. A reference to a document or a point that does not exist is an error.
 4. References are found in any text file, whatever its language or format, in any repository whose design documents are written in Markdown.
 5. The utility does not decide whether code conforms to the text, and does not record who has checked it. The reviewer, a person or an agent, does both.
@@ -44,6 +44,20 @@
 | | **An enumeration (Chosen)** | Short, and every point is named and checked on its own. |
 | What to do with repeated numbers and names in a document | An error in the document | Rejected. The documents of the first consumer have 45 such places, and no reference in its code names one of them. |
 | | **They cannot be named (Chosen)** | Only a reference to such a place is an error. |
+| Which section numbers can be named | Digits only | Rejected. A section inserted later may get a letter, so that its neighbours keep their numbers: the documents of the second consumer have 21 such sections. Accepted documents refer to them and are not edited, so new numbers are no way out. |
+| | One wider form for all | Rejected. A form that fits every project takes mistakes of the others for numbers. |
+| | **A default with letters that a project can replace (Chosen)** | A project with other numbers names exactly what it uses. A project can replace the form of an identifier too; its default has no letters. |
+| What else of the notation a project can set | The comma, the sign `§`, the words | Rejected. They tell a wrong reference from an explanation, and code, unlike an accepted document, can always be corrected. |
+| | **Nothing (Chosen)** | One notation in all projects. |
+| Where a project sets the forms | A configuration file that the utility reads | Rejected. The script needs the form of an identifier too, so it would have to read the same file. |
+| | **In the script, which passes them to the utility (Chosen)** | Each form stands once, next to the other settings of the project. |
+| What to do with text attached to a number, as in `§2.13zz` | Read the number and take the rest for an explanation | Rejected. A wrong reference passes, and nobody looks at it. |
+| | **An error (Chosen)** | A needless correction costs less than a wrong reference that passes. |
+| What to do with text attached to an identifier, as in `ADR-07.02x` | Take it for another word | Rejected. A mistake in the identifier hides the whole reference. |
+| | An error for `-` and `_` too | Rejected. Names of files with an identifier stand in code, and they are no references. |
+| | **An error for a letter only (Chosen)** | A mistake is found, and the names of files stay out. |
+| What to do with an item or a row without a section, as in `ADR-07.02, item 4` | Read it as a reference to the whole document with an explanation | Rejected. The author takes the item for checked, and nothing has checked it. |
+| | **An error (Chosen)** | The code of the first two consumers has no such reference, so nothing has to be rewritten. The same holds for a nested item. |
 
 ---
 
@@ -51,28 +65,37 @@
 
 ### 3.1. Document, Point and Reference
 
-1. A **document** is a `.md` file in the documents directory whose first heading starts with an identifier: `# ADR-07.02: …`. An identifier is `SAD` or `ADR`, a hyphen and a number: digits, optionally separated by periods. Documents of other kinds, such as an SRD, are not changed after landing, so there are no changes to track. Two documents with the same identifier are an error. The script (§3.3) knows the documents directory and the files in it that are no documents, such as translations.
+1. A **document** is a `.md` file in the documents directory whose first heading starts with an identifier and a colon right after it: `# ADR-07.02: …`. By default an identifier is `SAD` or `ADR`, a hyphen and a number: digits without letters, optionally separated by periods. A project can set another form (item 8). Documents of other kinds, such as an SRD, are not changed after landing, so there are no changes to track. Two documents with the same identifier are an error. The script (§3.3) knows the documents directory and the files in it that are no documents, such as translations.
 2. A **point** is a part of a document that can be named:
 
    | Point | What it is | Notation |
    | :--- | :--- | :--- |
-   | Section | A heading that starts with a number, or a heading of an appendix, and everything up to the next heading of the same or a higher level | `§3.1`, `Appendix A.2` |
+   | Section | A heading that starts with a section number (item 8), or a heading of an appendix, and everything up to the next heading of the same or a higher level | `§3.1`, `§2.13b`, `Appendix A.2` |
    | List item | An item of a top-level numbered list in a section, with all its nested content. Its number is the one a reader of the rendered document sees | `§3.1, item 4` |
-   | Table row | A row of the body of a table that stands directly in a section, not inside a list item or another block. Its name is the text of the first cell without markup; a row with an empty first cell has no name and is not a point | `§4, row STRUCT-KIND` |
+   | Table row | A row of the body of a table that stands directly in a section, not inside a list item or another block. Its name is the text of the first cell as a reader of the rendered document sees it, commas and the word `and` included; a row with an empty first cell has no name and is not a point. A reference repeats the name with the same letters in the same case; the number of spaces between words does not matter. The name in a reference is the longest one that a row of the section has in either version; if none fits, the reference is wrong and ends there | `§4, row STRUCT-KIND` |
 
-3. A **reference** is a document identifier, optionally followed by a comma and a point: `ADR-07.02, §3.1, item 4`. A reference without a point names the whole document. Several items of one section are written as `§3.1, items 1 and 3`. Several points of one document are separated by a comma, a semicolon or `and`: `ADR-07.02, §3.1 and §3.2, item 1`. An item or a row belongs to the section right before it: here, to `§3.2`. A range (`§3.1–3.2`, `items 1–3`) is an error. Text after the last point is an explanation and is not part of the reference.
-4. A reference from code contains no document version: with a version it is an error. References between documents may carry one; the utility does not check them.
-5. If a document has two sections with the same number, or a section has two items with the same number or two rows with the same name, they cannot be named and are not points: a reference to them is an error. A reference to the section that contains the items or rows stays correct.
+3. A **reference** is a document identifier, optionally followed by a comma and a point: `ADR-07.02, §3.1, item 4`. A reference without a point names the whole document. Several items of one section are written as `§3.1, items 1 and 3`. Several points of one document are separated by a comma, a semicolon or `and`: `ADR-07.02, §3.1 and §3.2, item 1`. An item or a row belongs to the section right before it: here, to `§3.2`. A range (`§3.1–3.2`, `items 1–3`) is an error. Text after the last point is an explanation and is not part of the reference, except for the errors of item 10.
+4. A reference in a file that the utility is given to check contains no document version: with a version it is an error. References between documents may carry one; the script does not pass the files of the documents directory (§3.3, item 3), so they are not checked.
+5. If a document has two sections with the same number, or a section has two items with the same number or two rows with the same name, they cannot be named and are not points: a reference to them is an error. A reference to the section that contains the items or rows stays correct. If a section cannot be named, its items and rows are not points either, and a reference to them is an error.
 6. References are searched for in the whole text of code files, whatever the language: in practice they stand in comments and in strings. A reference may be broken between lines: the line break and the comment marker at the start of the next line count as a space.
-7. The requirements document settles the exact forms: which headings start a section or an appendix, the grammar of a reference with the end of a row name, what counts as a version, and the comment markers.
+7. The requirements document settles the exact forms: which headings start a section or an appendix, the grammar of a reference with the end of a row name, what counts as a version, the comment markers, how a form is written, where spaces may stand around a slash, and what counts as a declaration of Go (§3.3, item 2).
+8. A project can set two forms: that of an identifier and that of a **section number**. By default a section number is made of parts separated by periods, and a part is digits with at most one letter `a`–`z` right after them: `2.7a`, `2.13b.1e`. A form holds for documents and references alike, and for both versions of a document. In an appendix the part after the letter of the appendix and a period has the form of a section number: `Appendix A.2b`. A form that is not valid, or that fits an empty text, is refused, and nothing is checked. The rest of the notation is the same in all projects; the numbers of items are digits only.
+9. Section numbers are compared as they are written: `§2.13`, `§2.13b` and `§2.13b.1` are three different sections. Which section contains another is decided by the levels of their headings, not by their numbers.
+10. What looks like an identifier or a point but is not written by the notation is an error, not an explanation. Points are looked for only in a reference, that is after an identifier: `§2.13zz` alone is not reported.
+    * a letter right after a whole identifier: `ADR-07.02x`. With `-` or `_` after it, it is a part of a longer name, such as that of a file, and no reference: `ADR-07.02-rules.md`;
+    * a letter, a digit or `_` right after a whole section number (item 8) or the number of an item: `§2.13zz`, `§2.13b1`, `item 1b`;
+    * a slash between points: `§2.2/§2.3`, `item 1/2`;
+    * the sign `§` without a section number where a point may stand: `ADR-07.02, §abc`;
+    * an item or a row without a section right before it: `ADR-07.02, item 4`, `§3.1, item 1; item 2`. Every section has its own item 4, so the first names none; the second has one notation, `§3.1, items 1 and 2` (item 3);
+    * a number of a nested item: `item 1.6`. Only the items of a top-level list are points, and the reference names the one that contains it: `item 1`.
 
 ### 3.2. Change of a Point
 
 1. The **old** version of a document is compared with the **new** one. For the work on a branch the old version is that of the **base**, the common ancestor of the branch and the main branch, and the new one is that of the working copy.
-2. A point is **changed** if both versions have it and its own text differs, and **removed** if only the old version has it. A point that only the new version has is not reported by itself: it changes the section that contains it.
-3. The **own text** of a point is its text in which every point inside it is replaced by the number or the name of that point. A new, removed or moved list item is therefore a change of the section, and a new text of an item is a change of the item only. Everything that is not a point stays in the own text of the section: bulleted and nested lists, rows without a name, and items, rows and sections that cannot be named (§3.1, item 5). The text outside every section, such as the table with the status of the document, belongs to no point, and a change of it is not reported. The same holds for a section that cannot be named and stands in no other section.
+2. The points of the two versions are matched by their numbers and names. A point is **changed** if both versions have it and its own text differs, and **removed** if only the old version has it. A point that only the new version has is not reported by itself: it changes the section that contains it.
+3. The **own text** of a point is its text in which every point inside it is replaced by the number or the name of that point. The number of a list item is not a part of its own text. A new or removed list item is therefore a change of the section, and a new text of an item is a change of the item only. A move inside one list changes the items whose numbers now stand at another text, and not the section; a move to another section changes both sections. Everything that is not a point stays in the own text of the innermost point that contains it, an item, a row or a section: bulleted and nested lists, rows without a name, and items, rows and sections that cannot be named (§3.1, item 5). The text outside every section, such as the table with the status of the document, belongs to no point, and a change of it is not reported. The same holds for a section that cannot be named and stands in no other section.
 4. The comparison ignores line breaks, the number of spaces and the versions in references to other documents: a new version of another document changes no rule of this one.
-5. A change of a point **affects** a reference to that point, to a section that contains it, or to the whole document. If both versions exist, the whole document is also affected by a section that only the new version has.
+5. A change of a point **affects** a reference to that point, to a section that contains it, or to the whole document. The whole document is also affected by a section that only the new version has: if no other section contains it, it changes no point and would stay unseen. A reference to the whole document is shown once, as affected by a change of the document, however many points have changed.
 6. A reference that breaks the notation of §3.1, such as one with a version or a range, is only reported as wrong. What it names is certain only after its correction, so no change affects it until then.
 
 ### 3.3. Division of Work
@@ -80,12 +103,12 @@
 | Part | Responsibility |
 | :--- | :--- |
 | Utility `refcheck` | Handles one document per run: parses its versions into points, finds the references to it in the given code files, reports wrong references and the places that a change affects. It reads only the files it is given, starts no other program and writes no files. |
-| Script | Knows the repository: finds the documents, takes their old versions from git, chooses the code files, starts the utility for every document. It reports two documents with one identifier and references to a document that does not exist, since one run of the utility cannot see them; for that it knows the form of an identifier, but not of a point. |
+| Script | Knows the repository: finds the documents, takes their old versions from git, chooses the code files, starts the utility for every document. It reports two documents with one identifier and references to a document that does not exist, since one run of the utility cannot see them; for that it uses the form of an identifier. An identifier with a letter attached (§3.1, item 10) names no document either, so the script reports it, and the utility does not. It holds both forms that a project can set (§3.1, item 8) and passes them to the utility. |
 | Reviewer | Compares the shown places with the new text, corrects the code, keeps the account of what has been checked. |
 
 1. The script matches the versions of a document by its identifier, so a document may be renamed or moved. A document without an old version is only checked for wrong references; for one without a new version every reference is wrong.
-2. The place of a reference is a file and a line. For Go the utility also names the declaration, such as a function, that the reference belongs to: a reviewer works with declarations, and the first consumer is written in Go.
-3. The script passes every text file except the documents: a test, a configuration or a data file depends on a decision as code does. A file is left out only for a reason that the repository states in its script. What to do with a shown place is decided by the one who runs the check.
+2. The place of a reference is a file and the line of its identifier. For Go the utility also names the declaration, such as a function, that the reference belongs to: a reviewer works with declarations, and the first consumer is written in Go. A reference outside every declaration, or in a file that Go cannot parse, has only the file and the line; this is no failure.
+3. The script passes every text file outside the documents directory: a test, a configuration or a data file depends on a decision as code does. A file is left out only for a reason that the repository states in its script. What to do with a shown place is decided by the one who runs the check.
 4. A wrong reference makes the check fail. A place affected by a change does not: it stays in the output as long as the branch exists, also after it has been checked. A reference to a removed point is both: it is wrong and is shown with the removed text.
 
 ### 3.4. Course of a Check
@@ -105,7 +128,7 @@ flowchart TD
 
 1. The document gives the **criteria**: which references are wrong and which changes affect them. The criteria know nothing of the files, and no file changes them. If the document cannot be read, nothing is checked.
 2. The criteria are applied to every file of the list on its own. The choice of the files is not a part of this step (§3.3).
-3. The **report** of a file has its wrong references, the changes that affect it with the old and the new text, and their places. It is shown as a whole as soon as the file is checked, and is enough to correct the file without the reports of the others.
+3. The **report** of a file has its wrong references, the changes that affect it, and their places. A change of a point has the own text of the point (§3.2, item 3) in each version that has it; a change of the whole document (§3.2, item 5) has none. It is shown as a whole as soon as the file is checked.
 4. A file without wrong and without affected references is not mentioned. On request it is named too, together with the numbers of files that were checked, that have a report, that have wrong references and that failed.
 5. A file that cannot be checked is named with the reason, and the check goes on.
 6. The outcome of the whole check is one of three: **incomplete**, if the references of any file or to any document could not be checked, whatever has been found; otherwise **wrong references**; otherwise **clean**. The script takes the worst outcome of its runs.
@@ -117,10 +140,13 @@ flowchart TD
 
 * The more precise the reference, the fewer needless checks.
 * Code without a reference is not found, whatever it depends on.
+* Two numbered lists in one section repeat their numbers, so the items with these numbers cannot be named, and a second list added later makes the references to them wrong. The author divides the section or continues the numbers.
 * Inserting an item in the middle of a list shifts the numbers of the following ones. All of them count as changed, and references to them are shown. Adding a new item at the end is cheaper.
 * Nothing prevents the acceptance of a document while places remain unchecked.
 * The code of a parallel branch may have relied on text that the main branch has already changed. After a rebase this is not seen, because the base is already new. Mitigation: after a rebase, run the script with the previous base.
 * A change that affects many files is shown with its text in the report of each of them.
+* A mistake in a form set by a project can hide references: what does not match the form of an identifier is not found.
+* Another form of section numbers changes which headings are points. The old and the new version are read with the same form, so the change of a form alone is not reported as a change of a document.
 * Every repository needs a script. This repository holds one that can be copied.
 
 ---
@@ -132,3 +158,4 @@ flowchart TD
 | v.1.0 | 2026-12-24 | Ruslan Gabitov | Initial version. |
 | v.1.1 | 2026-12-24 | Ruslan Gabitov | Appendices are sections; one reference may name several points; ranges and repeated section numbers are errors; items and rows that cannot be named belong to the own text of the section; what the requirements document settles is named. |
 | v.2.0 | 2026-12-25 | Ruslan Gabitov | One document per run; git and the choice of files move to a script; change lists, marks and the conditions on the status of a document are dropped; the declaration of a Go reference is named; the course of a check, its reports by file and its outcome are decided (§3.4). |
+| v.2.1 | 2026-12-26 | Ruslan Gabitov | Section numbers may have letters; a project can set the forms of an identifier and of a section number; text attached to an identifier or a number, a slash between points, `§` without a number, an item or a row without a section and a nested item are errors (§3.1, items 8 to 10); what was left unsaid about names, moves and the texts in a report is stated. |
