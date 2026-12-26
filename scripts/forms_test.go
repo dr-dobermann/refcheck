@@ -93,15 +93,18 @@ func TestInvalidForms_SRD002_T6(t *testing.T) {
 		})
 	}
 
-	// Only the utility knows that RE2 has no possessive repetitions.
-	r := newRepo(t)
-	r.write("docs/design/one.md", one, "a.go", "// ADR-1\n")
-	r.commit()
-	r.adapt(`ADR-[0-9]++`, design.DefaultSection)
+	// Only the utility knows that RE2 has no possessive repetitions, and it tells
+	// so also when the code has no references.
+	for _, src := range []string{"// ADR-1\n", "// nothing\n"} {
+		r := newRepo(t)
+		r.write("docs/design/one.md", one, "a.go", src)
+		r.commit()
+		r.adapt(`ADR-[0-9]++`, design.DefaultSection)
 
-	code, _, errs := r.script(".")
-	assert.Equal(t, 2, code)
-	assert.Contains(t, errs, "NewForms: invalid id")
+		code, _, errs := r.script(".")
+		assert.Equal(t, 2, code, src)
+		assert.Contains(t, errs, "NewForms: invalid id", src)
+	}
 }
 
 func TestAttached_SRD002_T6(t *testing.T) {
@@ -128,7 +131,9 @@ func TestTitles_SRD002_T6(t *testing.T) {
 
 	r = newRepo(t)
 	r.adapt(`ADR-[0-9]|ADR-[0-9]+`, design.DefaultSection)
-	r.write("docs/design/one.md", "# ADR-12: One\n", "docs/design/two.md", "# ADR-3: Two\n", "a.go", "// ADR-3\n")
+	// The preferred text is ADR-1, so these two are no documents, and no twins.
+	r.write("docs/design/one.md", "# ADR-12: One\n", "docs/design/more.md", "# ADR-12: More\n",
+		"docs/design/two.md", "# ADR-3: Two\n", "a.go", "// ADR-3\n")
 	r.commit()
 	r.passes(0, "")
 

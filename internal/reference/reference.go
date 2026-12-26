@@ -85,7 +85,7 @@ func Find(src []byte, forms *design.Forms, rows RowNames) ([]Reference, error) {
 
 		if !standsAlone(src, start, end) {
 			// Another identifier may start inside the text, as git finds it too.
-			pos = start + 1
+			pos = nextStart(src, start)
 
 			continue
 		}
@@ -107,6 +107,21 @@ func Find(src []byte, forms *design.Forms, rows RowNames) ([]Reference, error) {
 		// starts no other.
 		pos = p.at.pos
 	}
+}
+
+// nextStart returns the first position after start where an identifier may stand:
+// not inside a character and not right after one that continues a name.
+func nextStart(src []byte, start int) int {
+	for start < len(src) {
+		r, size := utf8.DecodeRune(src[start:])
+		start += size
+
+		if !inName(r) {
+			break
+		}
+	}
+
+	return start
 }
 
 // standsAlone tells whether the text between start and end is not a part of a

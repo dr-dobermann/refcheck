@@ -100,10 +100,10 @@ A **mark of a point** is one of: `§`; `Appendix`, spaces and a letter; `item` o
 ### 3.4. Script
 
 1. The variables `id_form` and `section_form` stand at the start of the script, with the defaults of §3.1, next to `docs`, `not_docs` and `code` of SRD-001 v.2.0, §3.6, item 1.
-2. Before anything else both forms are tested with git on an empty line. A form that fits it, or that git refuses, ends the script with a message and the code 2, also if the code has no references. The message of git is printed, so it also tells if git has no PCRE. A form that only the utility refuses gives the code 2 at its first run.
+2. Before anything else both forms are tested with git on an empty line. A form that fits it, or that git refuses, ends the script with a message and the code 2, also if the code has no references. The message of git is printed, so it also tells if git has no PCRE. Then the script runs the utility for the first of the new documents without files. If that fails, for example because the utility refuses a form that git takes, the code is at least 2, also if the code has no references.
 3. The identifier of a document is the fitting text after the `#` and the spaces of its first line that starts with `#`, with a colon right after it.
 4. An identifier in the code is found by the rule of SRD-001 v.2.0, §3.3, item 1. In a second search the script finds what this rule leaves out only because of a letter: if no letter, digit, `-` or `_` stands right before the fitting text and a letter stands right after it, the script prints `path:line: ADR-07.02x: a letter is attached to the identifier`, with the letter and the letters, digits and `_` after it. Letters and digits are those of any alphabet. These lines stand among those about unknown documents, in one order. The utility takes no notice of such a text: it names no document.
-5. If a text cannot be an identifier because of what stands around it, both the script and the utility look for another one from its second character on: with the form `(?:[a-z]+/)?ADR-[0-9]+` the text `my-doc/ADR-1` has the identifier `ADR-1`.
+5. If a text cannot be an identifier because of what stands around it, both the script and the utility look for another one from its second character on, but not right after a letter, a digit, `-` or `_`: with the form `(?:[a-z]+/)?ADR-[0-9]+` the text `my-doc/ADR-1` has the identifier `ADR-1`.
 6. An identifier may have any characters except spaces, tabs and line breaks, `/` included. Identifiers are compared as texts, not as numbers.
 
 ### 3.5. Packages
@@ -149,7 +149,7 @@ SRD-001 has landed and is not edited. This document replaces these parts of it; 
 * `ADR-07.02x` is found by the script only, not by a single run of the utility.
 * The script does not parse references, so it reports an identifier inside the name of a row as well: `ADR-1, §1, row ADR-2x`, or `row ADR-9` without a document `ADR-9`.
 * A slash before a letter of an appendix alone is not seen: `Appendix A/B`.
-* A form that PCRE accepts and RE2 refuses is not found out while the code has no references: the utility is not started then.
+* A form that PCRE accepts and RE2 refuses is not found out while there is no document in the new version: the utility is not started then.
 * A form that breaks the rules of §3.1, item 2 without being refused, such as one that fits a space, is not found out.
 
 ---

@@ -466,9 +466,15 @@ func (p *parser) atPoint(c cursor) bool {
 }
 
 // atNumber tells whether the number of an item or of a section without its sign
-// stands at the cursor.
+// stands at the cursor. The identifier of another document is none, whatever the
+// form of a section number.
 func (p *parser) atNumber(c cursor) bool {
-	_, ok := c.digits()
+	start, end, ok := p.forms.NextID(c.src, c.pos)
+	if ok && start == c.pos && standsAlone(c.src, start, end) {
+		return false
+	}
+
+	_, ok = c.digits()
 
 	return ok || p.forms.SectionLength(c.rest()) > 0
 }

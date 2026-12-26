@@ -124,6 +124,13 @@ index "$tmp/new.list" "" >"$tmp/new.ids"
 
 status=0
 
+# The utility reads the forms by the syntax of Go and may refuse one that git
+# takes. This run without files tells it also when no reference is found.
+if [[ -s $tmp/new.ids ]]; then
+  IFS=$'\t' read -r _ first <"$tmp/new.ids"
+  refcheck -id "$id_form" -section "$section_form" -new "$first" || status=2
+fi
+
 # Every identifier in the code as "path NUL line NUL identifier". There are two
 # searches, since --untracked leaves out a tracked file that .gitignore names.
 git_list "$tmp/found" grep -znoIP -e "$identifier" -- "${code[@]}"

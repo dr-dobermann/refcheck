@@ -141,9 +141,11 @@ func TestNextID_SRD002_T5(t *testing.T) {
 	_, _, ok = forms.NextID(src, end)
 	assert.False(t, ok)
 
-	// With an anchor, which a form must not have, the empty place comes first.
-	start, _, ok = withForms(t, `\b|x[0-9]`, DefaultSection).NextID([]byte("a x1"), 0)
-	assert.False(t, ok, start)
+	// An empty place that the form fits hides no identifier after it.
+	src = []byte("a x1")
+	start, end, ok = withForms(t, `\b(?:x[0-9])?`, DefaultSection).NextID(src, 0)
+	assert.True(t, ok)
+	assert.Equal(t, "x1", string(src[start:end]))
 }
 
 func TestTitle_SRD002_T5(t *testing.T) {
