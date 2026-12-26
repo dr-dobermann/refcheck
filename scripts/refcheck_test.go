@@ -44,6 +44,8 @@ type repo struct {
 	t   *testing.T
 	dir string
 	env []string
+	// path is an adapted copy of the script, or empty for the script itself.
+	path string
 }
 
 func newRepo(t *testing.T) *repo {
@@ -94,8 +96,13 @@ func (r *repo) commit() {
 func (r *repo) script(dir string, args ...string) (code int, stdout, stderr string) {
 	r.t.Helper()
 
-	path, err := filepath.Abs("refcheck.sh")
-	require.NoError(r.t, err)
+	path := r.path
+	if path == "" {
+		var err error
+
+		path, err = filepath.Abs("refcheck.sh")
+		require.NoError(r.t, err)
+	}
 
 	before := r.git("status", "--porcelain", "--ignored")
 
@@ -296,6 +303,8 @@ func TestFiles_SRD001_T2(t *testing.T) {
 	r.passes(1, "-dash.go:1: ADR-1, §9: no such section\n\nforced.go:1: ADR-1, §8: no such section\n\n"+
 		"untracked.go:1: ADR-1, §9: no such section\n\n"+
 		"forced.go:2: ADR-8: no such document\nhalf.txt:1: ADR-7: no such document\n"+
+		"no.txt:1: ADR-9.1x: a letter is attached to the identifier\n"+
+		"no.txt:1: ADR-9я: a letter is attached to the identifier\n"+
 		"words.txt:1: ADR-9.1: no such document\nwords.txt:1: ADR-9: no such document\n"+
 		"words.txt:2: SAD-3: no such document\n"+
 		"words.txt:10: ADR-9: no such document\n")

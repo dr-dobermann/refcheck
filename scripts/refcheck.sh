@@ -8,7 +8,14 @@
 # more if the references of a file or to a document could not be checked. Needs
 # refcheck in PATH, bash 4.4 or newer and git with PCRE.
 
-# What a repository adapts. The lists are pathspecs of git.
+# What a repository adapts.
+#
+# The forms of a document identifier and of a section number, as regular
+# expressions that both Go and PCRE read. They describe the whole text, without
+# anchors and spaces; write a digit as [0-9].
+id_form='(?:SAD|ADR)-[0-9]+(?:\.[0-9]+)*'
+section_form='[0-9]+[a-z]?(?:\.[0-9]+[a-z]?)*'
+# The lists are pathspecs of git.
 docs=docs/design
 # Files in $docs that are no documents: translations.
 not_docs=(":!$docs/ru")
@@ -19,12 +26,16 @@ not_docs=(":!$docs/ru")
 code=(. ":!$docs" ':!*.md' ':!*_test.go')
 
 set -Eeuo pipefail
-# The order of the output and the letters in $identifier depend on the locale.
+# The order of the output and the letters around an identifier depend on the
+# locale.
 export LC_ALL=C.UTF-8
 trap 'echo "refcheck.sh: the command in line $LINENO failed" >&2; exit 2' ERR
 
-# identifier is the rule of the utility for an identifier in a text.
-identifier='(?<![\pL\p{Nd}_-])(?:SAD|ADR)-[0-9]++(?:\.[0-9]++)*+(?![\pL\p{Nd}_-])'
+# identifier is the rule of the utility for an identifier in a text, attached
+# finds one with a letter right after it. The group (?>…) keeps a shorter text
+# from being taken for the identifier.
+identifier='(?<![\pL\p{Nd}_-])(?>'$id_form')(?![\pL\p{Nd}_-])'
+attached='(?<![\pL\p{Nd}_-])(?>'$id_form')\pL[\pL\p{Nd}_]*'
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -46,11 +57,27 @@ git_list() {
   fi
 }
 
+# check_form <name> <form> refuses a form that is invalid or fits an empty text:
+# with such a form nothing would be found, and the check would look clean.
+echo >"$tmp/empty"
+check_form() {
+  : >"$tmp/fits"
+  (cd "$tmp" && git_list "$tmp/fits" grep --no-index -P -e "^(?:$2)\$" -- empty) || exit 2
+  if [[ -s $tmp/fits ]]; then
+    echo "refcheck.sh: $1 fits an empty text: $2" >&2
+    exit 2
+  fi
+}
+check_form id_form "$id_form"
+check_form section_form "$section_form"
+
 # index <list> <directory> prints "identifier<TAB>path" for every document of
 # the list. The list of old files has the excluded ones too, since "git ls-tree"
 # knows no exclusions; they are not in the directory.
 index() {
-  local path heading code
+  local path heading code number id
+  local -a found=()
+  : >"$tmp/headings"
   while IFS= read -r -d '' path; do
     [[ $path == *.md && -f $2$path ]] || continue
     code=0
@@ -60,15 +87,23 @@ index() {
       echo "refcheck.sh: $path cannot be read" >&2
       exit 2
     fi
-    if [[ $heading =~ ^#+[[:blank:]]+((SAD|ADR)-[0-9]+(\.[0-9]+)*): ]]; then
-      printf '%s\t%s\n' "${BASH_REMATCH[1]}" "$2$path"
-    fi
+    found+=("$2$path")
+    printf '%s\n' "$heading" >>"$tmp/headings"
   done <"$1"
+
+  # The line of a heading is the number of its document.
+  : >"$tmp/titles"
+  (cd "$tmp" && git_list "$tmp/titles" grep --no-index -ahnoP \
+    -e '^#+[ \t]+\K(?>'"$id_form"')(?=:)' -- headings) || exit 2
+  while IFS=: read -r number id; do
+    printf '%s\t%s\n' "$id" "${found[number - 1]}"
+  done <"$tmp/titles"
 }
 
 # paths <index> <identifier> prints the paths of the documents.
 paths() {
-  awk -F '\t' -v id="$2" '$1 == id { print $2 }' "$1"
+  # The empty string makes awk compare texts: 1.0 is not 1.00.
+  id=$2 awk -F '\t' '$1 "" == ENVIRON["id"] { print $2 }' "$1"
 }
 
 base=$(git merge-base "${1:-master}" HEAD) || {
@@ -93,19 +128,29 @@ status=0
 # searches, since --untracked leaves out a tracked file that .gitignore names.
 git_list "$tmp/found" grep -znoIP -e "$identifier" -- "${code[@]}"
 git_list "$tmp/found" grep -znoIP --untracked -e "$identifier" -- "${code[@]}"
+git_list "$tmp/attached" grep -znoIP -e "$attached" -- "${code[@]}"
+git_list "$tmp/attached" grep -znoIP --untracked -e "$attached" -- "${code[@]}"
 
 cut -f 1 "$tmp/old.ids" "$tmp/new.ids" | sort -u >"$tmp/ids"
+# The files with references to a document are listed in a file with its number:
+# an identifier may contain a slash.
+declare -A number=()
 while IFS= read -r id; do
-  : >"$tmp/files/$id"
+  number[$id]=${#number[@]}
+  : >"$tmp/files/${number[$id]}"
 done <"$tmp/ids"
 
 while IFS= read -r -d '' path && IFS= read -r -d '' line && IFS= read -r id; do
-  if [[ -f $tmp/files/$id ]]; then
-    printf '%s\0' "$path" >>"$tmp/files/$id"
+  if [[ -n ${number[$id]:-} ]]; then
+    printf '%s\0' "$path" >>"$tmp/files/${number[$id]}"
   else
     printf '%s:%s: %s: no such document\n' "$path" "$line" "$id"
   fi
 done <"$tmp/found" >"$tmp/unknown"
+
+while IFS= read -r -d '' path && IFS= read -r -d '' line && IFS= read -r id; do
+  printf '%s:%s: %s: a letter is attached to the identifier\n' "$path" "$line" "$id"
+done <"$tmp/attached" >>"$tmp/unknown"
 
 while IFS= read -r id; do
   old=$(paths "$tmp/old.ids" "$id")
@@ -116,8 +161,8 @@ while IFS= read -r id; do
     continue
   fi
 
-  [[ -s $tmp/files/$id ]] || continue
-  sort -zu "$tmp/files/$id" >"$tmp/list"
+  [[ -s $tmp/files/${number[$id]} ]] || continue
+  sort -zu "$tmp/files/${number[$id]}" >"$tmp/list"
   mapfile -d '' -t files <"$tmp/list"
 
   versions=()
@@ -130,7 +175,7 @@ while IFS= read -r id; do
 
   # The reports of the files that could be checked are printed in any case.
   result=0
-  refcheck "${versions[@]}" -- "${files[@]}" || result=$?
+  refcheck -id "$id_form" -section "$section_form" "${versions[@]}" -- "${files[@]}" || result=$?
   ((result <= 1)) || echo "refcheck.sh: the check of $id failed" >&2
   ((result <= status)) || status=$result
 done <"$tmp/ids"
