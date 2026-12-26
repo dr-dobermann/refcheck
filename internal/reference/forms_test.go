@@ -1,6 +1,7 @@
 package reference
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,11 +37,14 @@ func TestProblems_SRD002_T3(t *testing.T) {
 		"ADR-1, §2.13b [range]": {
 			"ADR-1, §2.13b-§2.13d", "ADR-1, §2.13b - §2.13d", "ADR-1, §2.13b–2.13d",
 		},
+		"ADR-1, §1 [range]":            {"ADR-1, §1 - §x", "ADR-1, §1 – item 3", "ADR-1, §1-item 3"},
+		"ADR-1, §1, item 1 [range]":    {"ADR-1, §1, item 1 – item 9", "ADR-1, §1, item 1-row Gate"},
+		"ADR-1, §4, row Gate [range]":  {"ADR-1, §4, row Gate - §9", "ADR-1, §4, row Gate-§2.13", "ADR-1, §4, row Gate – Appendix A", "ADR-1, §4, row Gate – row X"},
 		"ADR-1, Appendix A [range]":    {"ADR-1, Appendix A – Appendix C"},
 		"ADR-1, §2.13z [attached]":     {"ADR-1, §2.13zz", "ADR-1, §1 and §2.13zz"},
 		"ADR-1, §2.13 [attached]":      {"ADR-1, §2.13B", "ADR-1, §2.13_", "ADR-1, §2.13б", "ADR-1, §2.13٢"},
 		"ADR-1, §2.13b [attached]":     {"ADR-1, §2.13b1", "ADR-1,\n§2.13b1"},
-		"ADR-1, Appendix A [attached]": {"ADR-1, Appendix AB", "ADR-1, Appendix A2", "ADR-1, Appendix A_"},
+		"ADR-1, Appendix A [attached]": {"ADR-1, Appendix AB", "ADR-1, Appendix AÄ", "ADR-1, Appendix A2", "ADR-1, Appendix A_"},
 		"ADR-1, §1, item 1 [attached]": {
 			"ADR-1, §1, item 1b", "ADR-1, §1, item 1_", "ADR-1, §1, items 1st and 2", "ADR-1,\n§1, item 1b",
 		},
@@ -66,7 +70,30 @@ func TestProblems_SRD002_T3(t *testing.T) {
 	} {
 		for _, src := range sources {
 			assert.Equal(t, []string{want}, find(t, src), src)
+
+			// The same after a break with a comment marker, at every space where a
+			// break may stand.
+			marked := strings.ReplaceAll(src, ", ", ",\n// ")
+			assert.Equal(t, []string{want}, find(t, marked), marked)
 		}
+	}
+}
+
+// After a break without a marker the text may be code, but not what is attached
+// to a number that belongs to the reference.
+func TestBareBreak_SRD002_T3(t *testing.T) {
+	for src, want := range map[string]string{
+		"ADR-1,\n§2.13zz":        "ADR-1, §2.13z [attached]",
+		"ADR-1,\n§1, item 1b":    "ADR-1, §1, item 1 [attached]",
+		"ADR-1,\n§1, item 1.6":   "ADR-1, §1, item 1 [nested item]",
+		"ADR-1,\n§2.2/§2.3":      "ADR-1, §2.2",
+		"ADR-1,\n§2.2-§2.3":      "ADR-1, §2.2",
+		"ADR-1,\n§2.2 - item 3":  "ADR-1, §2.2",
+		"ADR-1,\n§abc":           "ADR-1",
+		"ADR-1,\nitem 4":         "ADR-1",
+		"ADR-1, §1,\nrow Gate/2": "ADR-1, §1, row [Gate/2]",
+	} {
+		assert.Equal(t, []string{want}, find(t, src), src)
 	}
 }
 
@@ -89,6 +116,14 @@ func TestExplanation_SRD002_T3(t *testing.T) {
 
 func TestRowEnd_SRD002_T3(t *testing.T) {
 	assert.Equal(t, []string{"ADR-1, §4, row [Gate_x]"}, find(t, "ADR-1, §4, row Gate_x"))
+	assert.Equal(t, []string{"ADR-1, §4, row Gate"}, find(t, "ADR-1, §4, row Gate-2 and more"))
+
+	// An identifier inside the name of a row starts no other reference.
+	refs, err := Find([]byte("ADR-1, §4, row ADR-1, §99"), forms,
+		func(string, string) []string { return []string{"ADR-1, §99"} })
+	require.NoError(t, err)
+	require.Len(t, refs, 1)
+	assert.Equal(t, "ADR-1, §99", refs[0].Place.Row)
 }
 
 func TestForms_SRD002_T5(t *testing.T) {
@@ -109,6 +144,10 @@ func TestForms_SRD002_T5(t *testing.T) {
 	assert.Equal(t, []string{"ADR-1, §R1", "ADR-1, §R2"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1 and §R2"))
 	assert.Equal(t, []string{"ADR-1 [no number]"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §1"))
 	assert.Equal(t, []string{"ADR-1, §R1 [range]"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1-§R2"))
+	assert.Equal(t, []string{"ADR-1, §R1 [range]"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1-R2"))
+	assert.Equal(t, []string{"ADR-1, §R1 [slash]"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1/R2"))
+	assert.Equal(t, []string{"ADR-1, §R1"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1 - R2 says"))
+	assert.Equal(t, []string{"ADR-1, §9"}, refs(`(?:[a-z]+/)?ADR-[0-9]+`, design.DefaultSection, "my-doc/ADR-1, §9"))
 	assert.Equal(t, []string{"ADR-1, Appendix A.R1"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, Appendix A.R1"))
 	assert.Empty(t, refs(`\b`, design.DefaultSection, "ADR-1"))
 }

@@ -75,13 +75,18 @@ func Find(src []byte, forms *design.Forms, rows RowNames) ([]Reference, error) {
 
 	var found []Reference
 
-	// read is the end of the last reference: an identifier inside it, such as one
-	// in the name of a row, starts no other.
-	line, counted, read := 1, 0, 0
+	line, counted := 1, 0
 
-	for _, at := range forms.IDs(src) {
-		start, end := at[0], at[1]
-		if start < read || !standsAlone(src, start, end) {
+	for pos := 0; ; {
+		start, end, ok := forms.NextID(src, pos)
+		if !ok {
+			return found, nil
+		}
+
+		if !standsAlone(src, start, end) {
+			// Another identifier may start inside the text, as git finds it too.
+			pos = start + 1
+
 			continue
 		}
 
@@ -98,10 +103,10 @@ func Find(src []byte, forms *design.Forms, rows RowNames) ([]Reference, error) {
 		p.parse()
 
 		found = append(found, p.found...)
-		read = p.at.pos
+		// An identifier inside the reference, such as one in the name of a row,
+		// starts no other.
+		pos = p.at.pos
 	}
-
-	return found, nil
 }
 
 // standsAlone tells whether the text between start and end is not a part of a

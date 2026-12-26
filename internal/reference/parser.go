@@ -1,6 +1,7 @@
 package reference
 
 import (
+	"bytes"
 	"math"
 	"strconv"
 
@@ -180,6 +181,19 @@ func (p *parser) problemAfter(c cursor) Problem {
 	}
 }
 
+// problemAfterRow returns the problem that stands right after the name of a row.
+// A dash and a number may belong to another name: "row Gate-2".
+func (p *parser) problemAfterRow(c cursor) Problem {
+	switch {
+	case p.isRange(c) && p.atPoint(afterDash(c)):
+		return Range
+	case p.isSlash(c):
+		return Slash
+	default:
+		return None
+	}
+}
+
 // items reads the items of a section: "item 1", "items 1, 2 and 3".
 func (p *parser) items(c cursor, number string) bool {
 	next, many, ok := itemWord(c)
@@ -273,8 +287,8 @@ func (p *parser) row(c cursor, number string) bool {
 	if place.Row == "" {
 		p.found[len(p.found)-1].RowText = string(word.line())
 		p.done = true
-	} else if p.isSlash(p.at) {
-		p.fail(Slash, &place)
+	} else if problem := p.problemAfterRow(p.at); problem != None {
+		p.fail(problem, &place)
 	}
 
 	return true
@@ -405,43 +419,56 @@ func and(c cursor) (cursor, bool) {
 	return next.spaces()
 }
 
-// isRange tells whether a dash and a number follow a section or an item. With
-// spaces around the dash the number needs the sign "§": in "§3 - 4 attempts"
-// the text after the dash is an explanation.
+// isRange tells whether a dash and a point or a number follow a point. A number
+// alone has no spaces around the dash: in "§3 - 4 attempts" the text after the
+// dash is an explanation.
 func (p *parser) isRange(c cursor) bool {
-	dash := c.blanks()
-
-	next, ok := dash.literal("-")
-	if !ok {
-		if next, ok = dash.literal("–"); !ok {
-			return false
-		}
-	}
-
-	number := next.blanks()
-	spaced := dash.pos > c.pos || number.pos > next.pos
-
-	if _, _, ok = p.section(number); ok {
-		return !c.bare
-	}
-
-	number, signed := number.sign()
-	_, ok = number.digits()
-
-	return ok && (signed || !spaced) && !c.bare
-}
-
-// isSlash tells whether a slash and one more point or number follow a point.
-func (p *parser) isSlash(c cursor) bool {
-	next, ok := c.blanks().literal("/")
-	if !ok || c.bare {
+	next := afterDash(c)
+	if next.pos == c.pos || c.bare {
 		return false
 	}
 
-	next = next.blanks()
-	_, signed := next.sign()
-	_, number := next.digits()
-	_, _, section := p.section(next)
+	if p.atPoint(next) {
+		return true
+	}
 
-	return signed || number || section || atInner(next)
+	spaced := bytes.ContainsAny(c.src[c.pos:next.pos], " \t")
+
+	return !spaced && p.atNumber(next)
+}
+
+// afterDash returns the cursor after a dash and the spaces around it, or the same
+// cursor if there is no dash.
+func afterDash(c cursor) cursor {
+	for _, dash := range []string{"-", "–"} {
+		if next, ok := c.blanks().literal(dash); ok {
+			return next.blanks()
+		}
+	}
+
+	return c
+}
+
+// isSlash tells whether a slash and a point or a number follow a point.
+func (p *parser) isSlash(c cursor) bool {
+	next, ok := c.blanks().literal("/")
+	next = next.blanks()
+
+	return ok && !c.bare && (p.atPoint(next) || p.atNumber(next))
+}
+
+// atPoint tells whether a mark of a point stands at the cursor (SRD-002, §3.3).
+func (p *parser) atPoint(c cursor) bool {
+	_, signed := c.sign()
+	_, _, section := p.section(c)
+
+	return signed || section || atInner(c)
+}
+
+// atNumber tells whether the number of an item or of a section without its sign
+// stands at the cursor.
+func (p *parser) atNumber(c cursor) bool {
+	_, ok := c.digits()
+
+	return ok || p.forms.SectionLength(c.rest()) > 0
 }

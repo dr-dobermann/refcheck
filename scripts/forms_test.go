@@ -111,8 +111,31 @@ func TestAttached_SRD002_T6(t *testing.T) {
 
 	r := newRepo(t)
 	r.write("docs/design/one.md", one, ".gitignore", "ignored.go\n",
-		"a.go", "// ADR-1x, §1 ADR-1\n// see ADR-1-one.md, ADR-1_one.md, ADR-1.0x\n// ADR-9ab_1-c\n// SRD-1x ADR-1.x\n")
+		"a.go", "// ADR-1x, §1 ADR-1\n// see ADR-1-one.md, ADR-1_one.md, ADR-1.0x\n// ADR-9ab_1-c\n// SRD-1x ADR-1.x\n// xADR-1x я-ADR-1x _ADR-1x\n")
 	r.commit()
 	r.write("b.go", "// ADR-1x\n", "ignored.go", "// ADR-1x\n", "docs/design/two.md", two+"ADR-1x\n", "README.md", "ADR-1x\n")
 	r.passes(1, "a.go:1: ADR-1x"+message+"a.go:2: ADR-1.0x"+message+"a.go:3: ADR-9ab_1"+message+"b.go:1: ADR-1x"+message)
+}
+
+// The title needs a colon right after the preferred text.
+func TestTitles_SRD002_T6(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.write("docs/design/one.md", "# ADR-1 — One\n", "docs/design/two.md", "# ADR-2x: Two\n", "a.go", "// ADR-1\n// ADR-2\n")
+	r.commit()
+	r.passes(1, "a.go:1: ADR-1: no such document\na.go:2: ADR-2: no such document\n")
+
+	r = newRepo(t)
+	r.adapt(`ADR-[0-9]|ADR-[0-9]+`, design.DefaultSection)
+	r.write("docs/design/one.md", "# ADR-12: One\n", "docs/design/two.md", "# ADR-3: Two\n", "a.go", "// ADR-3\n")
+	r.commit()
+	r.passes(0, "")
+
+	// The text before an identifier may fit the form too and be no identifier.
+	r = newRepo(t)
+	r.adapt(`(?:[a-z]+/)?ADR-[0-9]+`, design.DefaultSection)
+	r.write("docs/design/one.md", one, "a.go", "// see my-doc/ADR-1, §9\n")
+	r.commit()
+	r.passes(1, "a.go:1: ADR-1, §9: no such section\n\n")
 }

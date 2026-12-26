@@ -127,6 +127,25 @@ func TestForms_SRD002_T5(t *testing.T) {
 	assert.Equal(t, 0, forms.SectionLength([]byte(" 12a")))
 }
 
+func TestNextID_SRD002_T5(t *testing.T) {
+	src := []byte("ADR-1 я ADR-2.3x")
+
+	start, end, ok := forms.NextID(src, 0)
+	assert.True(t, ok)
+	assert.Equal(t, "ADR-1", string(src[start:end]))
+
+	start, end, ok = forms.NextID(src, end)
+	assert.True(t, ok)
+	assert.Equal(t, "ADR-2.3", string(src[start:end]))
+
+	_, _, ok = forms.NextID(src, end)
+	assert.False(t, ok)
+
+	// With an anchor, which a form must not have, the empty place comes first.
+	start, _, ok = withForms(t, `\b|x[0-9]`, DefaultSection).NextID([]byte("a x1"), 0)
+	assert.False(t, ok, start)
+}
+
 func TestTitle_SRD002_T5(t *testing.T) {
 	assert.Equal(t, "ADR-1", forms.titleID("ADR-1: T"))
 
@@ -139,6 +158,8 @@ func TestInvalidForms_SRD002_T5(t *testing.T) {
 	for _, c := range []struct{ id, section, want string }{
 		{"(", DefaultSection, "NewForms: invalid id: error parsing regexp"},
 		{DefaultID, "[0-9", "NewForms: invalid section: error parsing regexp"},
+		{`\QADR-1`, DefaultSection, "NewForms: invalid id: error parsing regexp"},
+		{DefaultID, `\Q1`, "NewForms: invalid section: error parsing regexp"},
 		{"a)(b", DefaultSection, "NewForms: invalid id: error parsing regexp"},
 		{"", DefaultSection, `NewForms: invalid id: "" fits an empty text`},
 		{DefaultID, "", `NewForms: invalid section: "" fits an empty text`},
@@ -152,7 +173,8 @@ func TestInvalidForms_SRD002_T5(t *testing.T) {
 
 	// A form that fits an empty place only inside a text finds nothing.
 	f := withForms(t, `\b`, `\b`)
-	assert.Empty(t, f.IDs([]byte("ADR-1, §2")))
+	_, _, ok := f.NextID([]byte("ADR-1, §2"), 0)
+	assert.False(t, ok)
 	assert.Equal(t, 0, f.SectionLength([]byte("2")))
 }
 
@@ -162,7 +184,14 @@ func TestInvalidParameters_SRD002_T7(t *testing.T) {
 
 	var none *Forms
 
-	assert.Nil(t, none.IDs([]byte("ADR-1")))
+	_, _, ok := none.NextID([]byte("ADR-1"), 0)
+	assert.False(t, ok)
+
+	for _, from := range []int{-1, 5, 6} {
+		_, _, ok = forms.NextID([]byte("ADR-1"), from)
+		assert.False(t, ok, from)
+	}
+
 	assert.Equal(t, 0, none.SectionLength([]byte("1")))
 
 	other, err := Parse([]byte("# ADR-01: T"), withForms(t, DefaultID, DefaultSection))

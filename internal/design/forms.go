@@ -36,7 +36,13 @@ func NewForms(id, section string) (*Forms, error) {
 			return nil, fmt.Errorf("NewForms: invalid %s: %w", form.name, err)
 		}
 
-		if regexp.MustCompile(`^(?:` + form.text + `)$`).MatchString("") {
+		// "\Q" without an end is valid only alone: it takes in what follows.
+		whole, err := regexp.Compile(`^(?:` + form.text + `)$`)
+		if err != nil {
+			return nil, fmt.Errorf("NewForms: invalid %s: %w", form.name, err)
+		}
+
+		if whole.MatchString("") {
 			return nil, fmt.Errorf("NewForms: invalid %s: %q fits an empty text", form.name, form.text)
 		}
 	}
@@ -50,22 +56,29 @@ func NewForms(id, section string) (*Forms, error) {
 	}, nil
 }
 
-// IDs returns the start and the end of every text in the form of an identifier,
-// without conditions on the text around it. Nil forms find nothing.
-func (f *Forms) IDs(src []byte) [][]int {
-	if f == nil {
-		return nil
+// NextID returns the start and the end of the first text in the form of an
+// identifier from the given position on, without conditions on the text around
+// it. Nil forms and a position outside the text find nothing.
+func (f *Forms) NextID(src []byte, from int) (start, end int, ok bool) {
+	if f == nil || from < 0 {
+		return 0, 0, false
 	}
 
-	var found [][]int
-
-	for _, at := range f.id.FindAllIndex(src, -1) {
-		if at[1] > at[0] {
-			found = append(found, at)
+	for from < len(src) {
+		at := f.id.FindIndex(src[from:])
+		if at == nil {
+			break
 		}
+
+		if at[1] > at[0] {
+			return from + at[0], from + at[1], true
+		}
+
+		// The form fits an empty place here, which is no identifier.
+		from += at[0] + 1
 	}
 
-	return found
+	return 0, 0, false
 }
 
 // SectionLength returns the length of the section number at the start of the
