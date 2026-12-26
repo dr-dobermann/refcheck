@@ -123,8 +123,8 @@ func TestArguments_SRD001_T1(t *testing.T) {
 	for want, args := range map[string][]string{
 		"neither -old nor -new is given":                    {},
 		"neither -old nor -new is given ":                   {"retry.go"},
-		`invalid value "" for flag -new: empty path`:        {"-new", ""},
-		`invalid value "" for flag -old: empty path`:        {"-old=", "-new", "new.md"},
+		`invalid value "" for flag -new: empty value`:       {"-new", ""},
+		`invalid value "" for flag -old: empty value`:       {"-old=", "-new", "new.md"},
 		"empty path of file 1":                              {"-new", "new.md", "", "retry.go"},
 		"empty path of file 2":                              {"-new", "new.md", "retry.go", ""},
 		`invalid value "old.md" for flag -new: given twice`: {"-new", "new.md", "-new", "old.md"},
@@ -155,6 +155,51 @@ func TestArguments_SRD001_T1(t *testing.T) {
 		assert.NotContains(t, stderr, "Usage", args)
 	}
 
+}
+
+func TestForms_SRD002_T5(t *testing.T) {
+	write(t, map[string]string{
+		"adr.md":  "# ADR-1: A\n\n## 2.13b B\n",
+		"rfc.md":  "# RFC/7: A\n\n## 2.13 B\n\n## 2.14b C\n",
+		"code.go": "ADR-1, §2.13b RFC/7, §2.13b RFC/7, §2.14",
+	})
+
+	code, stdout, stderr := call("-new", "adr.md", "code.go")
+	assert.Equal(t, 0, code)
+	assert.Empty(t, stdout+stderr)
+
+	const attached = `code.go:1: %s, §2.13: a letter, a digit or "_" is attached to the number` + "\n"
+
+	digits := `[0-9]+(?:\.[0-9]+)*`
+
+	code, stdout, _ = call("-section", digits, "-new", "adr.md", "code.go")
+	assert.Equal(t, 1, code)
+	assert.Equal(t, strings.Replace(attached, "%s", "ADR-1", 1)+"\n", stdout)
+
+	code, stdout, _ = call("-id", `RFC/[0-9]+`, "-section="+digits, "-new", "rfc.md", "code.go")
+	assert.Equal(t, 1, code)
+	assert.Equal(t, strings.Replace(attached, "%s", "RFC/7", 1)+"code.go:1: RFC/7, §2.14: no such section\n\n", stdout)
+
+	code, _, stderr = call("-id", `RFC/[0-9]+`, "-new", "adr.md")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, stderr, "adr.md: not a design document")
+
+	// Wrong forms are wrong arguments: no file is read.
+	for want, args := range map[string][]string{
+		`NewForms: invalid id: error parsing regexp: missing closing ): ` + "`(`":      {"-id", "("},
+		`NewForms: invalid section: error parsing regexp: missing closing ): ` + "`(`": {"-section", "("},
+		`NewForms: invalid id: "A*" fits an empty text`:                                {"-id", "A*"},
+		`NewForms: invalid section: "1*" fits an empty text`:                           {"-section", "1*"},
+		`invalid value "" for flag -id: empty value`:                                   {"-id", ""},
+		`invalid value "" for flag -section: empty value`:                              {"-section", ""},
+		`invalid value "B" for flag -id: given twice`:                                  {"-id", "A", "-id", "B"},
+		`invalid value "2" for flag -section: given twice`:                             {"-section", "1", "-section", "2"},
+	} {
+		code, stdout, stderr := call(append(args, "-new", "absent.md")...)
+		assert.Equal(t, 2, code, args)
+		assert.Empty(t, stdout, args)
+		assert.Equal(t, "refcheck: "+want+"\n\n"+usage, stderr, args)
+	}
 }
 
 func TestFileOrder_SRD001_T8(t *testing.T) {
@@ -244,10 +289,13 @@ func TestHelp_SRD001_T8(t *testing.T) {
 	help = strings.Join(strings.Fields(help), " ")
 
 	for _, want := range []string{
-		"Usage: refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...] ",
+		"Usage: refcheck [-v] [-id <form>] [-section <form>] [-old <file>] [-new <file>] [--] [<file>...] ",
 		"-old <file> the old version of the document",
 		"-new <file> the new version of the document; without it the document is removed, and every reference to it is wrong",
 		"-v also name the files without findings and count all the files",
+		"-id <form> the regular expression of a document identifier, by default (?:SAD|ADR)-[0-9]+(?:\\.[0-9]+)* ",
+		"-section <form> the regular expression of a section number, by default [0-9]+[a-z]?(?:\\.[0-9]+[a-z]?)* ",
+		"Both forms hold for the document and the references. A form describes the whole text and must not fit an empty one.",
 		"Prints a report for every file with findings: one line per wrong reference, path:line: message, " +
 			"and with both versions every changed or removed point that the file refers to, " +
 			"its old and new text and the places.",

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -21,7 +22,8 @@ const (
 	exitFailure = 2
 )
 
-const usage = `Usage: refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...]
+const usage = `Usage: refcheck [-v] [-id <form>] [-section <form>] [-old <file>] [-new <file>]
+                [--] [<file>...]
 
 Checks the references from the files to one design document. Prints a report for
 every file with findings: one line per wrong reference, path:line: message, and
@@ -31,7 +33,15 @@ old and new text and the places.
   -old <file>  the old version of the document
   -new <file>  the new version of the document; without it the document is
                removed, and every reference to it is wrong
+  -id <form>   the regular expression of a document identifier, by default
+               ` + design.DefaultID + `
+  -section <form>
+               the regular expression of a section number, by default
+               ` + design.DefaultSection + `
   -v           also name the files without findings and count all the files
+
+Both forms hold for the document and the references. A form describes the whole
+text and must not fit an empty one.
 
 A file that cannot be checked does not stop the others.
 
@@ -102,8 +112,14 @@ func parseArgs(list []string) (arguments, error) {
 	set := flag.NewFlagSet("refcheck", flag.ContinueOnError)
 	set.SetOutput(io.Discard)
 	set.BoolVar(&args.verbose, "v", false, "")
-	set.Func("old", "", setOnce(&args.oldPath))
-	set.Func("new", "", setOnce(&args.newPath))
+
+	var id, section string
+
+	for name, value := range map[string]*string{
+		"old": &args.oldPath, "new": &args.newPath, "id": &id, "section": &section,
+	} {
+		set.Func(name, "", setOnce(value))
+	}
 
 	err := set.Parse(list)
 	if errors.Is(err, flag.ErrHelp) {
@@ -121,8 +137,9 @@ func parseArgs(list []string) (arguments, error) {
 
 	args.files = set.Args()
 
-	if args.forms, err = design.NewForms(design.DefaultID, design.DefaultSection); err != nil {
-		return arguments{}, err
+	args.forms, err = design.NewForms(cmp.Or(id, design.DefaultID), cmp.Or(section, design.DefaultSection))
+	if err != nil {
+		return arguments{}, withHelp(err)
 	}
 
 	if i := slices.Index(args.files, ""); i >= 0 {
@@ -137,19 +154,19 @@ func withHelp(err error) error {
 	return fmt.Errorf("%w\n\n%s", err, usage)
 }
 
-// setOnce returns the function of a flag that sets the path. It refuses an empty
-// path and a second one.
-func setOnce(path *string) func(string) error {
+// setOnce returns the function of a flag that sets the text. It refuses an empty
+// text and a second one.
+func setOnce(text *string) func(string) error {
 	return func(value string) error {
 		if value == "" {
-			return errors.New("empty path")
+			return errors.New("empty value")
 		}
 
-		if *path != "" {
+		if *text != "" {
 			return errors.New("given twice")
 		}
 
-		*path = value
+		*text = value
 
 		return nil
 	}
