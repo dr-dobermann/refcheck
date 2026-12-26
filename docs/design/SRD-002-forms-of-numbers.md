@@ -33,8 +33,8 @@ These references passed v0.1.0 without a word; the document they were checked ag
 ## 2. Requirements
 
 * **FR-1. Section number.** By default a section number has the form of §3.1, with letters. Headings and references use one definition.
-* **FR-2. Problems of form.** The texts of §3.3 are problems of form in the sense of SRD-001 v.2.0, §3.3, item 3.
-* **FR-3. Options.** `refcheck [-id <form>] [-section <form>] …`: the forms of an identifier and of a section number, by default those of §3.1. An option given twice, an empty form and a form that §3.1, item 3 refuses are wrong arguments: exit code 2 with the help, and no file is read. For all four options an empty value has one message, `empty value`.
+* **FR-2. Problems of form.** The texts in the table of §3.3 are problems of form in the sense of SRD-001 v.2.0, §3.3, item 3; §3.3, item 6 names those that are none after a line break.
+* **FR-3. Options.** `refcheck [-id <form>] [-section <form>] …`: the forms of an identifier and of a section number, by default those of §3.1. An option given twice, an empty form and a form that §3.1, item 3 refuses are wrong arguments: exit code 2 with the help, and no file is read. For all four options an empty value has one message, `empty value`. With `-id` or `-section`, but without a version and files, the utility checks only the forms and prints nothing if they are valid.
 * **FR-4. Script.** `scripts/refcheck.sh` has both forms as variables at its start and passes them to every run of the utility. It finds documents and references by the same form of an identifier.
 * **FR-5. Attached letter.** The script reports an identifier with a letter right after it and exits with at least 1 (§3.4, item 4).
 * **NFR-1.** The script needs what it needed in v0.1.0: bash 4.4 and git 2.31 with PCRE.
@@ -54,8 +54,8 @@ These references passed v0.1.0 without a word; the document they were checked ag
    | Section number | `[0-9]+[a-z]?(?:\.[0-9]+[a-z]?)*` |
 
 2. The utility reads it by the syntax of Go (RE2), the script passes the form of an identifier to git too, which reads it by the syntax of PCRE. A form uses what both have in common. It has no anchors (`^`, `$`, `\b`), fits no space and no line break, and names digits as `[0-9]`: in PCRE `\d` may fit other digits than those of ASCII.
-3. A form is refused if it is no valid expression, alone or as a group `(?:…)` of a longer one, or if it fits an empty text. The other rules of item 2 are not checked: what a form that breaks them finds is not defined.
-4. A text **starts with** a form if the form fits at its first character; the fitting text is the one that the expression prefers, as in Perl: the first alternative that fits, with greedy repetitions. An empty fitting text counts as none: `\b` fits no empty text, but an empty place in a longer one.
+3. A form is refused if it is no valid expression, alone or as a group `(?:…)` of a longer one, or if it fits an empty text. The script tests both forms by both syntaxes, the utility by its own. The rules of item 2 about anchors, spaces, line breaks and `[0-9]` are not checked: what a form that breaks them finds is not defined.
+4. A text **starts with** a form if the form fits at its first character; the fitting text is the one that the expression prefers, as in Perl: the first alternative that fits, with greedy repetitions. If the fitting text is empty, the text does not start with the form. So a form such as `\b`, which item 3 does not refuse, finds nothing.
 
 ### 3.2. Points of a Document
 
@@ -79,12 +79,13 @@ id      = form-id ;
 section = "§" , form-section | "Appendix" , ws , letter , [ "." , form-section ] ;
 ```
 
-A **mark of a point** is one of: `§`; `Appendix`, spaces and a letter; `item` or `items`, spaces and a digit; `row` and a space. These texts are problems of form, in addition to those of SRD-001 v.2.0, §3.3, item 3:
+A **mark of a point** is one of: `§`; `Appendix`, spaces and a letter; `item` or `items`, spaces and a digit; `row` and a space. These texts are problems of form too:
 
 | Text | Problem | Message |
 | :--- | :--- | :--- |
 | A letter or a digit of any alphabet or `_` right after a section (for the letter of an appendix see rule 3 below) or right after the number of an item in a reference: `§2.13zz`, `§2.13B`, `item 1b` | Attached text | `ADR-1, §2.13z: a letter, a digit or "_" is attached to the number` |
 | A period and a digit right after the number of an item: `item 1.6` | Nested item | `ADR-1, §1, item 1: a nested item cannot be named, refer to this one` |
+| A range by item 2 below: `§2.13b-§2.13d`, `items 1-3`, `row Gate - §9` | Range | `ADR-1, §2.13b: a range is not allowed, name every point` |
 | `/` after a section, an item or a row, with or without spaces around it, then a digit, the form of a section number or a mark of a point: `§2.2/§2.3`, `§2.2 / 2.3`, `item 1/2` | Slash | `ADR-1, §2.2: a slash is not allowed, name every point with a comma or "and"` |
 | `§` without a section number, after the comma of the identifier or after a separator: `ADR-1, §abc`, `ADR-1, § 3` | No number | `ADR-1: a section number is required right after "§"` |
 | `item` or `items`, spaces and a digit, or `row` and a space, in the same places without a section right before: `ADR-1, item 4`, `§1, item 1; item 2` | No section | `ADR-1: a section is required right before an item or a row` |
@@ -94,15 +95,16 @@ A **mark of a point** is one of: `§`; `Appendix`, spaces and a letter; `item` o
    * a mark of a point, with or without spaces around the dash: `§2.13b-§2.13d`, `Appendix A – Appendix C`, `item 1 – item 3`, `row Gate - §9`;
    * a digit or the form of a section number, without spaces around the dash and not after a row: `§3-4`, `items 1-3`. With spaces it is an explanation, as in `§3 - 4 attempts`; after a row it may be another name, as in `row Gate-2`.
 3. A small letter `a`–`z` right after the letter of an appendix makes a word: in `ADR-1, Appendix Above` the text after the comma is an explanation. Any other letter, a digit or `_` there is an attached text: `Appendix AB`, `Appendix A2`.
-4. The name of a row ends before `_` no more than before a letter or a digit: `row STRUCT_KIND` does not name the row `STRUCT`.
-5. After a line break without a comment marker the text may be code (SRD-001 v.2.0, FR-5), and a range, a slash, `§` without a number and an item without a section are no problems there. An attached text and a nested item are problems also there: in `ADR-1,`, a break and `§2.13b1` the section after the break belongs to the reference, and so does what is attached to its number.
+4. The identifier of a document after a dash or a slash starts another reference, also if an own form makes it look like a point or a number: `§2.2/ADR-2, §1` is no slash.
+5. The name of a row ends before `_` no more than before a letter or a digit: `row STRUCT_KIND` does not name the row `STRUCT`.
+6. After a line break without a comment marker the text may be code (SRD-001 v.2.0, FR-5), and a range, a slash, `§` without a number and an item or a row without a section are no problems there. An attached text and a nested item are problems also there: in `ADR-1,`, a break and `§2.13b1` the section after the break belongs to the reference, and so does what is attached to its number.
 
 ### 3.4. Script
 
 1. The variables `id_form` and `section_form` stand at the start of the script, with the defaults of §3.1, next to `docs`, `not_docs` and `code` of SRD-001 v.2.0, §3.6, item 1.
-2. Before anything else both forms are tested with git on an empty line. A form that fits it, or that git refuses, ends the script with a message and the code 2, also if the code has no references. The message of git is printed, so it also tells if git has no PCRE. Then the script runs the utility for the first of the new documents without files. If that fails, for example because the utility refuses a form that git takes, the code is at least 2, also if the code has no references.
+2. Before anything else both forms are tested with git on an empty line. A form that fits it, or that git refuses, ends the script with a message and the code 2, also if the code has no references. For a form that fits, the message is `refcheck.sh: id_form fits an empty text: <form>`, or the same with `section_form`; for a form that git refuses it is the message of git, which also tells if git has no PCRE. Then the utility tests both forms (FR-3), and if it fails, the script ends with the code 2: it may refuse a form that git takes.
 3. The identifier of a document is the fitting text after the `#` and the spaces of its first line that starts with `#`, with a colon right after it.
-4. An identifier in the code is found by the rule of SRD-001 v.2.0, §3.3, item 1. In a second search the script finds what this rule leaves out only because of a letter: if no letter, digit, `-` or `_` stands right before the fitting text and a letter stands right after it, the script prints `path:line: ADR-07.02x: a letter is attached to the identifier`, with the letter and the letters, digits and `_` after it. Letters and digits are those of any alphabet. These lines stand among those about unknown documents, in one order. The utility takes no notice of such a text: it names no document.
+4. An identifier in the code is found by the rule of SRD-001 v.2.0, §3.3, item 1. In a second search the script finds what this rule leaves out only because of a letter: if no letter, digit, `-` or `_` stands right before the fitting text and a letter stands right after it, the script prints `path:line: ADR-07.02x: a letter is attached to the identifier`, with the letter and the letters, digits and `_` after it. Letters and digits are those of any alphabet. These lines and those about unknown documents are one list, sorted by path and then by line number. The utility takes no notice of such a text: it names no document.
 5. If a text cannot be an identifier because of what stands around it, both the script and the utility look for another one from its second character on, but not right after a letter, a digit, `-` or `_`: with the form `(?:[a-z]+/)?ADR-[0-9]+` the text `my-doc/ADR-1` has the identifier `ADR-1`.
 6. An identifier may have any characters except spaces, tabs and line breaks, `/` included. Identifiers are compared as texts, not as numbers.
 
@@ -123,9 +125,10 @@ SRD-001 has landed and is not edited. This document replaces these parts of it; 
 | SRD-001 v.2.0 | Replaced by |
 | :--- | :--- |
 | FR-1, the command line | FR-3 |
-| FR-6, the character after the name of a row | §3.3, item 4 |
+| FR-6, the character after the name of a row | §3.3, item 5 |
 | §3.2, items 1 and 2 | §3.2 |
-| §3.3, the productions `id` and `section`; the row Range of the table of problems, which also gets longer | §3.3 |
+| FR-5, the problems of form that are none after a line break without a comment marker | §3.3, item 6 |
+| §3.3, the productions `id` and `section`; the row Range of the table of problems | §3.3 |
 | §3.6, item 1, to which two variables are added; item 5, what is reported | §3.4 |
 
 ---
@@ -149,7 +152,7 @@ SRD-001 has landed and is not edited. This document replaces these parts of it; 
 * `ADR-07.02x` is found by the script only, not by a single run of the utility.
 * The script does not parse references, so it reports an identifier inside the name of a row as well: `ADR-1, §1, row ADR-2x`, or `row ADR-9` without a document `ADR-9`.
 * A slash before a letter of an appendix alone is not seen: `Appendix A/B`.
-* A form that PCRE accepts and RE2 refuses is not found out while there is no document in the new version: the utility is not started then.
+* The search for identifiers takes quadratic time in a text of many thousand characters that is almost an identifier in very many places, such as `1.1.1…1x` with the form `[0-9]+(?:\.[0-9]+)*`. The default form has no such texts.
 * A form that breaks the rules of §3.1, item 2 without being refused, such as one that fits a space, is not found out.
 
 ---
@@ -193,4 +196,19 @@ None.
 
 ## 9. Implementation Summary
 
-Filled in after the implementation.
+| Commit | What it does |
+| :--- | :--- |
+| `b08bb4b` | feat: read section numbers with a letter |
+| `cac3e4c` | feat: let a project set the forms of numbers |
+| `ef07ac9` | feat: set the forms once in the script |
+| `daf2917` | fix: repair what the reviews of the forms found |
+| `f380012` | fix: close the gaps of the second review of the forms |
+| `e221849` | fix: let the utility check the forms before the script starts |
+
+Results of 2026-12-26:
+
+* `make check` passes. All changed lines that can be covered are covered.
+* In a temporary copy of `gobpm`, with the titles and the references brought into the notation, the 21 sections with a letter are points, and none of the references to them is reported. The findings of v0.1.0 are all still there; 15 new ones are references with a slash. The check takes 0.9 s.
+* In `idp`, the first consumer, the output is the same as that of v0.1.0.
+
+What the reviews of the code changed in this document: the search for an identifier inside a rejected text (§3.4, item 5), a range after a row and before an own form of a number (§3.3, item 2), an identifier after a slash (§3.3, item 4), the check of the forms without a document (FR-3; §3.4, item 2).
