@@ -372,9 +372,12 @@ func TestFailures_SRD001_T2(t *testing.T) {
 		r.env[1] = "PATH=" + dir + ":" + tools + ":" + os.Getenv("PATH")
 	}
 
+	// The first run gives the forms only (SRD-002, §3.4, item 2).
 	tool("refcheck", "echo broken >&2; exit 2")
+	fails(2, "broken")
+	tool("refcheck", "[ $# = 4 ] || exit 2")
 	fails(2, "the check of ADR-1 failed")
-	tool("refcheck", "exit 7")
+	tool("refcheck", "[ $# = 4 ] || exit 7")
 	fails(7, "the check of ADR-1 failed")
 
 	git, err := exec.LookPath("git")

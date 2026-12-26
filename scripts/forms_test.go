@@ -94,16 +94,19 @@ func TestInvalidForms_SRD002_T6(t *testing.T) {
 	}
 
 	// Only the utility knows that RE2 has no possessive repetitions, and it tells
-	// so also when the code has no references.
-	for _, src := range []string{"// ADR-1\n", "// nothing\n"} {
+	// so also when the code has no references
+	// or it fits no document.
+	for _, c := range []struct{ form, src string }{
+		{`ADR-[0-9]++`, "// ADR-1\n"}, {`ADR-[0-9]++`, "// nothing\n"}, {`RFC-[0-9]++`, "// ADR-1, §99\n"},
+	} {
 		r := newRepo(t)
-		r.write("docs/design/one.md", one, "a.go", src)
+		r.write("docs/design/one.md", one, "a.go", c.src)
 		r.commit()
-		r.adapt(`ADR-[0-9]++`, design.DefaultSection)
+		r.adapt(c.form, design.DefaultSection)
 
 		code, _, errs := r.script(".")
-		assert.Equal(t, 2, code, src)
-		assert.Contains(t, errs, "NewForms: invalid id", src)
+		assert.Equal(t, 2, code, c)
+		assert.Contains(t, errs, "NewForms: invalid id", c)
 	}
 }
 
@@ -143,4 +146,15 @@ func TestTitles_SRD002_T6(t *testing.T) {
 	r.write("docs/design/one.md", one, "a.go", "// see my-doc/ADR-1, §9\n")
 	r.commit()
 	r.passes(1, "a.go:1: ADR-1, §9: no such section\n\n")
+}
+
+// A file whose title stands in a code block is no document for the utility. As
+// long as nothing refers to it, that is no failure.
+func TestExample_SRD002_T6(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.write("docs/design/example.md", "```\n# ADR-1: Example\n```\n", "a.go", "// nothing\n")
+	r.commit()
+	r.passes(0, "")
 }

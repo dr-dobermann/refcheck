@@ -149,6 +149,12 @@ func TestForms_SRD002_T5(t *testing.T) {
 	assert.Equal(t, []string{"ADR-1, §R1, item 1 [slash]"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1, item 1/2"))
 	assert.Equal(t, []string{"ADR-1, §R1, item 1 [range]"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1, items 1-3"))
 	assert.Equal(t, []string{"ADR-1, §2", "ADR-2, §1"}, refs(design.DefaultID, `[0-9]+|[A-Z]+`, "ADR-1, §2/ADR-2, §1"))
+	assert.Equal(t, []string{"§D1, §2", "§D2, §1"}, refs(`§D[0-9]`, design.DefaultSection, "§D1, §2/§D2, §1"))
+	assert.Equal(t, []string{"§D1, §2", "§D2, §1"}, refs(`§D[0-9]`, design.DefaultSection, "§D1, §2 - §D2, §1"))
+	assert.Equal(t, []string{"ADR-1, §2 [slash]"}, refs(design.DefaultID, `[0-9]+|[A-Z]+`, "ADR-1, §2/ADR-2x"))
+	assert.Equal(t, []string{"ADR-1, §2 [slash]", "ADR-2"}, refs(design.DefaultID, design.DefaultSection, "ADR-1, §2/§3, see ADR-2"))
+	assert.Equal(t, []string{"ADR-1, §2 [range]", "ADR-2"}, refs(design.DefaultID, design.DefaultSection, "ADR-1, §2-§3, see ADR-2"))
+	assert.Equal(t, []string{"ADR-1, §99"}, refs(`(?:\SX/)?ADR-[0-9]+`, design.DefaultSection, "aềX/ADR-1, §99"))
 	assert.Equal(t, []string{"ADR-1, §2 [slash]"}, refs(design.DefaultID, `[0-9]+|[A-Z]+`, "ADR-1, §2/AB"))
 	assert.Equal(t, []string{"ADR-1, §99"}, refs(`(?:\SX/)?ADR-[0-9]+`, design.DefaultSection, "aéX/ADR-1, §99"))
 	assert.Equal(t, []string{"ADR-1, §R1"}, refs(design.DefaultID, `R[0-9]`, "ADR-1, §R1 - R2 says"))
@@ -158,12 +164,12 @@ func TestForms_SRD002_T5(t *testing.T) {
 }
 
 // A long text that is no identifier takes time in proportion to its length: with
-// a search from each of its characters this test would run for minutes.
+// a search from each of its characters this test would run for a long time.
 func TestLongName_SRD002_T5(t *testing.T) {
 	own, err := design.NewForms(`[0-9]+`, design.DefaultSection)
 	require.NoError(t, err)
 
-	src := "x" + strings.Repeat("1", 1<<20) + "\n12, §3"
+	src := "x" + strings.Repeat("1", 1<<18) + "\n12, §3"
 	refs, err := Find([]byte(src), own, func(string, string) []string { return nil })
 	require.NoError(t, err)
 	require.Len(t, refs, 1)

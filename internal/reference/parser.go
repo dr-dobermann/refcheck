@@ -424,7 +424,7 @@ func and(c cursor) (cursor, bool) {
 // dash is an explanation.
 func (p *parser) isRange(c cursor) bool {
 	next := afterDash(c)
-	if next.pos == c.pos || c.bare {
+	if next.pos == c.pos || c.bare || p.atID(next) {
 		return false
 	}
 
@@ -454,7 +454,15 @@ func (p *parser) isSlash(c cursor) bool {
 	next, ok := c.blanks().literal("/")
 	next = next.blanks()
 
-	return ok && !c.bare && (p.atPoint(next) || p.atNumber(next))
+	return ok && !c.bare && !p.atID(next) && (p.atPoint(next) || p.atNumber(next))
+}
+
+// atID tells whether the identifier of a document stands at the cursor. With own
+// forms it can look like a point or a number, but starts another reference.
+func (p *parser) atID(c cursor) bool {
+	start, end, ok := p.forms.NextID(c.src, c.pos)
+
+	return ok && start == c.pos && standsAlone(c.src, start, end)
 }
 
 // atPoint tells whether a mark of a point stands at the cursor (SRD-002, §3.3).
@@ -466,15 +474,9 @@ func (p *parser) atPoint(c cursor) bool {
 }
 
 // atNumber tells whether the number of an item or of a section without its sign
-// stands at the cursor. The identifier of another document is none, whatever the
-// form of a section number.
+// stands at the cursor.
 func (p *parser) atNumber(c cursor) bool {
-	start, end, ok := p.forms.NextID(c.src, c.pos)
-	if ok && start == c.pos && standsAlone(c.src, start, end) {
-		return false
-	}
-
-	_, ok = c.digits()
+	_, ok := c.digits()
 
 	return ok || p.forms.SectionLength(c.rest()) > 0
 }

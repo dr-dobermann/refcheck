@@ -199,7 +199,24 @@ func TestForms_SRD002_T5(t *testing.T) {
 		assert.Equal(t, 2, code, args)
 		assert.Empty(t, stdout, args)
 		assert.Equal(t, "refcheck: "+want+"\n\n"+usage, stderr, args)
+
+		// The same without a document.
+		code, stdout, stderr = call(args...)
+		assert.Equal(t, 2, code, args)
+		assert.Empty(t, stdout, args)
+		assert.Equal(t, "refcheck: "+want+"\n\n"+usage, stderr, args)
 	}
+
+	for _, args := range [][]string{{"-id", "A"}, {"-section", "1"}, {"-v", "-id", "A", "-section", "1"}} {
+		code, stdout, stderr := call(args...)
+		assert.Equal(t, 0, code, args)
+		assert.Empty(t, stdout+stderr, args)
+	}
+
+	// Files without a document are no check of the forms.
+	code, _, stderr = call("-id", "A", "code.go")
+	assert.Equal(t, 2, code)
+	assert.Contains(t, stderr, "neither -old nor -new is given")
 }
 
 func TestFileOrder_SRD001_T8(t *testing.T) {

@@ -41,7 +41,8 @@ old and new text and the places.
   -v           also name the files without findings and count all the files
 
 Both forms hold for the document and the references. A form describes the whole
-text and must not fit an empty one.
+text and must not fit an empty one. With -id or -section, but without a version
+and files, only the forms are checked.
 
 A file that cannot be checked does not stop the others.
 
@@ -56,6 +57,10 @@ func main() {
 	args, err := parseArgs(os.Args[1:])
 	if err != nil {
 		fatal(err)
+	}
+
+	if args.formsOnly {
+		return
 	}
 
 	rules, err := criteria.Read(args.oldPath, args.newPath, args.forms)
@@ -102,6 +107,8 @@ type arguments struct {
 	oldPath, newPath string
 	files            []string
 	verbose          bool
+	// formsOnly is set if there is nothing to check but the forms.
+	formsOnly bool
 }
 
 // parseArgs reads the arguments. An error contains the help. If the user asks
@@ -131,11 +138,14 @@ func parseArgs(list []string) (arguments, error) {
 		return arguments{}, withHelp(err)
 	}
 
-	if args.oldPath == "" && args.newPath == "" {
-		return arguments{}, withHelp(errors.New("neither -old nor -new is given"))
-	}
-
 	args.files = set.Args()
+
+	if args.oldPath == "" && args.newPath == "" {
+		args.formsOnly = len(args.files) == 0 && (id != "" || section != "")
+		if !args.formsOnly {
+			return arguments{}, withHelp(errors.New("neither -old nor -new is given"))
+		}
+	}
 
 	args.forms, err = design.NewForms(cmp.Or(id, design.DefaultID), cmp.Or(section, design.DefaultSection))
 	if err != nil {

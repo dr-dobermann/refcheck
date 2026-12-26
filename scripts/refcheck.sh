@@ -70,6 +70,9 @@ check_form() {
 }
 check_form id_form "$id_form"
 check_form section_form "$section_form"
+# The utility reads the forms by the syntax of Go and may refuse one that git
+# takes. Without a document it checks nothing else.
+refcheck -id "$id_form" -section "$section_form" || exit 2
 
 # index <list> <directory> prints "identifier<TAB>path" for every document of
 # the list. The list of old files has the excluded ones too, since "git ls-tree"
@@ -123,13 +126,6 @@ index "$tmp/old.list" "$tmp/old/" >"$tmp/old.ids"
 index "$tmp/new.list" "" >"$tmp/new.ids"
 
 status=0
-
-# The utility reads the forms by the syntax of Go and may refuse one that git
-# takes. This run without files tells it also when no reference is found.
-if [[ -s $tmp/new.ids ]]; then
-  IFS=$'\t' read -r _ first <"$tmp/new.ids"
-  refcheck -id "$id_form" -section "$section_form" -new "$first" || status=2
-fi
 
 # Every identifier in the code as "path NUL line NUL identifier". There are two
 # searches, since --untracked leaves out a tracked file that .gitignore names.
