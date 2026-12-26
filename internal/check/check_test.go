@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/dr-dobermann/refcheck/internal/criteria"
+	"github.com/dr-dobermann/refcheck/internal/design"
 )
 
 // write writes a file and returns its path. A file without a text is not
@@ -33,7 +34,10 @@ func rules(t *testing.T, before, after string) *criteria.Criteria {
 	t.Helper()
 	t.Chdir(t.TempDir())
 
-	c, err := criteria.Read(write(t, "old.md", before), write(t, "new.md", after))
+	forms, err := design.NewForms(design.DefaultID, design.DefaultSection)
+	require.NoError(t, err)
+
+	c, err := criteria.Read(write(t, "old.md", before), write(t, "new.md", after), forms)
 	require.NoError(t, err)
 
 	return c

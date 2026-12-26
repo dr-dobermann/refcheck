@@ -7,8 +7,10 @@ import (
 	"github.com/dr-dobermann/refcheck/internal/design"
 )
 
-// parser reads one reference by the grammar of SRD-001, §3.3.
+// parser reads one reference by the grammar of SRD-001, §3.3, as SRD-002, §3.3
+// changes it.
 type parser struct {
+	forms *design.Forms
 	rows  RowNames
 	id    string
 	found []Reference
@@ -83,7 +85,7 @@ func (p *parser) missingComma() bool {
 
 	end, ok := next.sign()
 	if !ok {
-		_, end, ok = section(next)
+		_, end, ok = p.section(next)
 	}
 
 	if !ok || end.bare {
@@ -111,18 +113,19 @@ func (p *parser) nextPlace() bool {
 	return ok && p.place(next)
 }
 
-// place reads a section and the items or the row after it.
+// place reads a section and the items or the row after it. It is called where a
+// point may stand, so a point without its section is a problem.
 func (p *parser) place(c cursor) bool {
-	number, end, ok := section(c)
+	number, end, ok := p.section(c)
 	if !ok {
-		return false
+		return p.unfinished(c)
 	}
 
 	p.at = end
 	place := design.Place{Kind: design.KindSection, Section: number}
 
-	if isRange(end) {
-		p.fail(Range, &place)
+	if problem := p.problemAfter(end); problem != None {
+		p.fail(problem, &place)
 
 		return true
 	}
@@ -139,17 +142,47 @@ func (p *parser) place(c cursor) bool {
 	return true
 }
 
-// items reads the items of a section: "item 1", "items 1, 2 and 3".
-func (p *parser) items(c cursor, number string) bool {
-	next, many := c.literal("items")
-	if !many {
-		var ok bool
-		if next, ok = c.literal("item"); !ok {
-			return false
-		}
+// unfinished reports a sign without a number, and an item or a row without a
+// section. After a break without a marker the text may be code.
+func (p *parser) unfinished(c cursor) bool {
+	if c.bare {
+		return false
 	}
 
-	next, ok := next.spaces()
+	problem := NoSection
+	if _, ok := c.sign(); ok {
+		problem = NoNumber
+	} else if !atInner(c) {
+		return false
+	}
+
+	var last *design.Place
+	if len(p.found) > 0 {
+		last = p.found[len(p.found)-1].Place
+	}
+
+	p.fail(problem, last)
+
+	return true
+}
+
+// problemAfter returns the problem that stands right after a section or an item.
+func (p *parser) problemAfter(c cursor) Problem {
+	switch {
+	case c.attached():
+		return Attached
+	case p.isRange(c):
+		return Range
+	case p.isSlash(c):
+		return Slash
+	default:
+		return None
+	}
+}
+
+// items reads the items of a section: "item 1", "items 1, 2 and 3".
+func (p *parser) items(c cursor, number string) bool {
+	next, many, ok := itemWord(c)
 	if !ok || !p.item(next, number) {
 		return false
 	}
@@ -194,8 +227,16 @@ func (p *parser) item(c cursor, number string) bool {
 	p.at = end
 	place := design.Place{Kind: design.KindItem, Section: number, Item: item}
 
-	if isRange(end) {
-		p.fail(Range, &place)
+	problem := p.problemAfter(end)
+
+	if inner, period := end.literal("."); period {
+		if _, nested := inner.digits(); nested {
+			problem = NestedItem
+		}
+	}
+
+	if problem != None {
+		p.fail(problem, &place)
 	} else {
 		p.add(&place)
 	}
@@ -232,6 +273,8 @@ func (p *parser) row(c cursor, number string) bool {
 	if place.Row == "" {
 		p.found[len(p.found)-1].RowText = string(word.line())
 		p.done = true
+	} else if p.isSlash(p.at) {
+		p.fail(Slash, &place)
 	}
 
 	return true
@@ -257,20 +300,16 @@ func rowName(c cursor, name string) (cursor, bool) {
 		}
 	}
 
-	return c, !c.atWord()
+	return c, !c.attached()
 }
 
 // section reads a section and returns its number without the sign.
-func section(c cursor) (string, cursor, bool) {
+func (p *parser) section(c cursor) (string, cursor, bool) {
 	if start, ok := c.sign(); ok {
-		end, digits := start.digits()
-		if !digits {
-			return "", c, false
-		}
+		n := p.forms.SectionLength(start.rest())
+		end := start.move(n)
 
-		end = end.parts()
-
-		return string(c.src[start.pos:end.pos]), end, true
+		return string(c.src[start.pos:end.pos]), end, n > 0
 	}
 
 	word, ok := c.literal("Appendix")
@@ -281,13 +320,55 @@ func section(c cursor) (string, cursor, bool) {
 	letter, ok := word.spaces()
 	if !ok || len(letter.rest()) == 0 ||
 		letter.rest()[0] < 'A' || letter.rest()[0] > 'Z' ||
-		letter.move(1).atWord() {
+		isSmall(letter.move(1)) {
 		return "", c, false
 	}
 
-	end := letter.move(1).parts()
+	end := letter.move(1)
+
+	if part, ok := end.literal("."); ok {
+		if n := p.forms.SectionLength(part.rest()); n > 0 {
+			end = part.move(n)
+		}
+	}
 
 	return "Appendix " + string(c.src[letter.pos:end.pos]), end, true
+}
+
+// isSmall tells whether a small letter stands at the cursor: after the letter of
+// an appendix it makes a word, as in "Appendix Above".
+func isSmall(c cursor) bool {
+	return len(c.rest()) > 0 && c.rest()[0] >= 'a' && c.rest()[0] <= 'z'
+}
+
+// itemWord reads the word "item" or "items" and the spaces after it.
+func itemWord(c cursor) (next cursor, many, ok bool) {
+	next, many = c.literal("items")
+	if !many {
+		if next, ok = c.literal("item"); !ok {
+			return c, false, false
+		}
+	}
+
+	next, ok = next.spaces()
+
+	return next, many, ok
+}
+
+// atInner tells whether an item with a number or a row stands at the cursor.
+func atInner(c cursor) bool {
+	if number, _, ok := itemWord(c); ok {
+		_, ok = number.digits()
+
+		return ok
+	}
+
+	word, ok := c.literal("row")
+	if ok {
+		_, ok = word.spaces()
+	}
+
+	return ok
 }
 
 // nextItem reads the separator before one more number of an item. The number
@@ -327,7 +408,7 @@ func and(c cursor) (cursor, bool) {
 // isRange tells whether a dash and a number follow a section or an item. With
 // spaces around the dash the number needs the sign "§": in "§3 - 4 attempts"
 // the text after the dash is an explanation.
-func isRange(c cursor) bool {
+func (p *parser) isRange(c cursor) bool {
 	dash := c.blanks()
 
 	next, ok := dash.literal("-")
@@ -340,8 +421,27 @@ func isRange(c cursor) bool {
 	number := next.blanks()
 	spaced := dash.pos > c.pos || number.pos > next.pos
 
+	if _, _, ok = p.section(number); ok {
+		return !c.bare
+	}
+
 	number, signed := number.sign()
 	_, ok = number.digits()
 
 	return ok && (signed || !spaced) && !c.bare
+}
+
+// isSlash tells whether a slash and one more point or number follow a point.
+func (p *parser) isSlash(c cursor) bool {
+	next, ok := c.blanks().literal("/")
+	if !ok || c.bare {
+		return false
+	}
+
+	next = next.blanks()
+	_, signed := next.sign()
+	_, number := next.digits()
+	_, _, section := p.section(next)
+
+	return signed || number || section || atInner(next)
 }

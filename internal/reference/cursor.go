@@ -70,22 +70,6 @@ func (c cursor) digits() (cursor, bool) {
 	return c.move(n), n > 0
 }
 
-// parts reads any number of groups of a period and digits.
-func (c cursor) parts() cursor {
-	for {
-		next, ok := c.literal(".")
-		if !ok {
-			return c
-		}
-
-		if next, ok = next.digits(); !ok {
-			return c
-		}
-
-		c = next
-	}
-}
-
 // blanks skips spaces and tabs of the current line.
 func (c cursor) blanks() cursor {
 	return c.move(len(c.rest()) - len(bytes.TrimLeft(c.rest(), " \t")))
@@ -149,6 +133,12 @@ func (c cursor) atWord() bool {
 	r, _ := utf8.DecodeRune(c.rest())
 
 	return isWord(r)
+}
+
+// attached tells whether the text at the cursor belongs to the number or the name
+// before it: a letter, a digit or "_".
+func (c cursor) attached() bool {
+	return c.atWord() || bytes.HasPrefix(c.rest(), []byte("_"))
 }
 
 // isWord tells whether the character is a letter or a digit.

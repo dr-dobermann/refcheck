@@ -10,13 +10,18 @@ import (
 // textLimit is the number of characters of an unknown row name in a message.
 const textLimit = 40
 
-// The messages of SRD-001, §5.
+// The messages of SRD-001, §5, and SRD-002, §3.3.
 var (
 	ofForm = map[reference.Problem]string{
 		reference.Version:      "a reference must not contain a version",
 		reference.Range:        "a range is not allowed, name every point",
 		reference.ItemList:     `write several items as "items 1 and 2"`,
 		reference.MissingComma: "a comma is required before the place",
+		reference.Attached:     `a letter, a digit or "_" is attached to the number`,
+		reference.NestedItem:   "a nested item cannot be named, refer to this one",
+		reference.Slash:        `a slash is not allowed, name every point with a comma or "and"`,
+		reference.NoNumber:     `a section number is required right after "§"`,
+		reference.NoSection:    "a section is required right before an item or a row",
 	}
 
 	missing = map[design.Kind]string{

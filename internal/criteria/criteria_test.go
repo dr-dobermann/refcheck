@@ -8,8 +8,19 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/dr-dobermann/refcheck/internal/design"
 	"github.com/dr-dobermann/refcheck/internal/reference"
 )
+
+// forms are the default forms.
+var forms = func() *design.Forms {
+	f, err := design.NewForms(design.DefaultID, design.DefaultSection)
+	if err != nil {
+		panic(err)
+	}
+
+	return f
+}()
 
 // retries is the document of most tests.
 const retries = `# ADR-1: Retries
@@ -53,7 +64,7 @@ func read(t *testing.T, before, after string) *Criteria {
 	t.Helper()
 	t.Chdir(t.TempDir())
 
-	c, err := Read(version(t, "old.md", before), version(t, "new.md", after))
+	c, err := Read(version(t, "old.md", before), version(t, "new.md", after), forms)
 	require.NoError(t, err)
 
 	return c
@@ -78,7 +89,7 @@ func messages(t *testing.T, code, before, after string) []string {
 
 	c := read(t, before, after)
 
-	refs, err := reference.Find([]byte(code), c.RowNames)
+	refs, err := c.References([]byte(code))
 	require.NoError(t, err)
 
 	found := []string{}
@@ -246,7 +257,7 @@ func TestChanges_SRD001_T3(t *testing.T) {
 
 	for i, change := range changes {
 		for text, want := range affected {
-			refs, err := reference.Find([]byte(text), func(string, string) []string { return nil })
+			refs, err := reference.Find([]byte(text), forms, func(string, string) []string { return nil })
 			require.NoError(t, err)
 			assert.Equal(t, want[i], change.Affects(refs[0]), "%s: %s", change.Point, text)
 		}
@@ -271,20 +282,26 @@ func TestUnreadable_SRD001_T1(t *testing.T) {
 		{"", "notes.md", "notes.md: not a design document"},
 		{"one.md", "two.md", "two different documents: one.md is ADR-1, two.md is ADR-2"},
 	} {
-		got, err := Read(c.before, c.after)
+		got, err := Read(c.before, c.after, forms)
 		assert.ErrorContains(t, err, c.want)
 		assert.Nil(t, got)
 	}
 }
 
 func TestInvalidParameters_SRD001_T9(t *testing.T) {
-	_, err := Read("", "")
-	assert.EqualError(t, err, "Read: neither an old nor a new version")
+	_, err := Read("", "", forms)
+	require.EqualError(t, err, "Read: neither an old nor a new version")
+
+	_, err = Read("a.md", "", nil)
+	assert.EqualError(t, err, "Read: nil forms")
 
 	var c *Criteria
 
 	_, err = c.Problem(reference.Reference{ID: "ADR-1"})
 	assert.EqualError(t, err, "Criteria.Problem: nil criteria")
+
+	_, err = c.References(nil)
+	assert.EqualError(t, err, "Criteria.References: nil criteria")
 	assert.Nil(t, c.Changes())
 	assert.Nil(t, c.RowNames("ADR-1", "1"))
 }

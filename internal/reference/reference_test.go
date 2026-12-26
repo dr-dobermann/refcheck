@@ -14,6 +14,16 @@ import (
 	"github.com/dr-dobermann/refcheck/internal/design"
 )
 
+// forms are the default forms.
+var forms = func() *design.Forms {
+	f, err := design.NewForms(design.DefaultID, design.DefaultSection)
+	if err != nil {
+		panic(err)
+	}
+
+	return f
+}()
+
 // rowsOf is the only table of the tests: §4 of ADR-1.
 func rowsOf(id, section string) []string {
 	if id == "ADR-1" && section == "4" {
@@ -25,7 +35,8 @@ func rowsOf(id, section string) []string {
 
 var problems = map[Problem]string{
 	Version: "version", Range: "range", ItemList: "item list",
-	MissingComma: "missing comma",
+	MissingComma: "missing comma", Attached: "attached", NestedItem: "nested item",
+	Slash: "slash", NoNumber: "no number", NoSection: "no section",
 }
 
 // find returns the references in a short form: "ADR-1, §3, item 4", with the
@@ -33,7 +44,7 @@ var problems = map[Problem]string{
 func find(t *testing.T, src string) []string {
 	t.Helper()
 
-	refs, err := Find([]byte(src), rowsOf)
+	refs, err := Find([]byte(src), forms, rowsOf)
 	require.NoError(t, err)
 
 	found := []string{}
@@ -153,7 +164,6 @@ func TestExplanation_SRD001_T5(t *testing.T) {
 		{"item without a number", "ADR-1, §3, item numbers", []string{"ADR-1, §3"}},
 		{"item without a space", "ADR-1, §3, item2", []string{"ADR-1, §3"}},
 		{"row without a space", "ADR-1, §4, rows", []string{"ADR-1, §4"}},
-		{"sign without a number", "ADR-1, § 3", []string{"ADR-1"}},
 		{"word after Appendix", "ADR-1, Appendix Above", []string{"ADR-1"}},
 		{"Appendix at the end", "ADR-1, Appendix ", []string{"ADR-1"}},
 		{"Appendix without a space", "ADR-1, AppendixA", []string{"ADR-1"}},
@@ -192,7 +202,7 @@ func TestLongestRowName_SRD001_T5(t *testing.T) {
 		names = append(names[1:], names[0])
 
 		for _, order := range [][]string{names, reversed(names)} {
-			refs, err := Find([]byte("ADR-1, §4, row Gate G0"),
+			refs, err := Find([]byte("ADR-1, §4, row Gate G0"), forms,
 				func(string, string) []string { return order })
 			require.NoError(t, err)
 			require.Len(t, refs, 1)
@@ -230,7 +240,7 @@ func TestPlace_SRD001_T5(t *testing.T) {
 	} {
 		want.ID, want.Line = "ADR-1", 1
 
-		refs, err := Find([]byte(src), rowsOf)
+		refs, err := Find([]byte(src), forms, rowsOf)
 		require.NoError(t, err)
 		assert.Equal(t, []Reference{want}, refs, src)
 	}
@@ -261,7 +271,7 @@ func TestContinuation_SRD001_T6(t *testing.T) {
 		}
 
 		every := strings.ReplaceAll(text, " ", "\n"+marker+" ")
-		refs, err := Find([]byte("\n\n"+every), rowsOf)
+		refs, err := Find([]byte("\n\n"+every), forms, rowsOf)
 		require.NoError(t, err)
 		require.Len(t, refs, len(want))
 
@@ -272,7 +282,7 @@ func TestContinuation_SRD001_T6(t *testing.T) {
 }
 
 func TestLine_SRD001_T6(t *testing.T) {
-	refs, err := Find([]byte("ADR-1 SAD-1-a\nADR-2,\n// §1\n\nADR-3 ADR-4"), rowsOf)
+	refs, err := Find([]byte("ADR-1 SAD-1-a\nADR-2,\n// §1\n\nADR-3 ADR-4"), forms, rowsOf)
 	require.NoError(t, err)
 
 	lines := []string{}
@@ -305,6 +315,9 @@ func TestContinuationEnd_SRD001_T6(t *testing.T) {
 }
 
 func TestInvalidParameters_SRD001_T9(t *testing.T) {
-	_, err := Find([]byte("ADR-1"), nil)
-	assert.EqualError(t, err, "Find: nil rows")
+	_, err := Find([]byte("ADR-1"), forms, nil)
+	require.EqualError(t, err, "Find: nil rows")
+
+	_, err = Find([]byte("ADR-1"), nil, rowsOf)
+	assert.EqualError(t, err, "Find: nil forms")
 }

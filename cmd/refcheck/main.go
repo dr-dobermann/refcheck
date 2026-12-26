@@ -12,6 +12,7 @@ import (
 
 	"github.com/dr-dobermann/refcheck/internal/check"
 	"github.com/dr-dobermann/refcheck/internal/criteria"
+	"github.com/dr-dobermann/refcheck/internal/design"
 )
 
 // Exit codes besides 0 (SRD-001, FR-9).
@@ -47,7 +48,7 @@ func main() {
 		fatal(err)
 	}
 
-	rules, err := criteria.Read(args.oldPath, args.newPath)
+	rules, err := criteria.Read(args.oldPath, args.newPath, args.forms)
 	if err != nil {
 		fatal(err)
 	}
@@ -87,6 +88,7 @@ func fatal(err error) {
 // arguments are the arguments of the command line. A path of a version is empty
 // if the version is not given.
 type arguments struct {
+	forms            *design.Forms
 	oldPath, newPath string
 	files            []string
 	verbose          bool
@@ -118,6 +120,10 @@ func parseArgs(list []string) (arguments, error) {
 	}
 
 	args.files = set.Args()
+
+	if args.forms, err = design.NewForms(design.DefaultID, design.DefaultSection); err != nil {
+		return arguments{}, err
+	}
 
 	if i := slices.Index(args.files, ""); i >= 0 {
 		return arguments{}, withHelp(fmt.Errorf("empty path of file %d", i+1))

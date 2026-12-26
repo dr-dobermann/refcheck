@@ -3,7 +3,6 @@ package design
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -48,11 +47,7 @@ type Difference struct {
 	Document bool
 }
 
-// version is a version after an identifier (SRD-001, §3.3, items 1 and 3).
-var version = regexp.MustCompile(`((?:^|[^\pL\p{Nd}_-])` + IDPattern + `)` +
-	`(?:,?\s*\(` + number + `\)|,?\s*\(` + number + `|(?:,\s*|\s+)` + number + `)`)
-
-// number is a version without the text around it.
+// number is a version without the text around it (SRD-001, §3.3, item 3).
 const number = `v\.?\d+(?:\.\d+)*`
 
 // Compare compares the points of two versions of a document (SRD-001, §3.4).
@@ -64,6 +59,8 @@ func Compare(before, after *Document) (Difference, error) {
 		return Difference{}, errors.New("Compare: no new version")
 	case before.id != after.id:
 		return Difference{}, fmt.Errorf("Compare: the old version is %s, the new one is %s", before.id, after.id)
+	case before.forms != after.forms:
+		return Difference{}, errors.New("Compare: the versions were read with different forms")
 	}
 
 	var diff Difference
@@ -94,7 +91,7 @@ func Compare(before, after *Document) (Difference, error) {
 		case from == nil:
 			// A new item or row has changed its section too.
 			diff.Document = diff.Document || before.match(to.place) == Missing
-		case compared(from) != compared(to):
+		case after.compared(from) != after.compared(to):
 			diff.Changes = append(diff.Changes, Change{
 				Place: to.place, Old: shown(from), New: shown(to),
 				within: append(slices.Clone(from.within), to.within...),
@@ -133,8 +130,8 @@ func shown(p *point) string {
 }
 
 // compared returns the own text without what is no change of a rule.
-func compared(p *point) string {
-	return strings.Join(strings.FieldsFunc(version.ReplaceAllString(p.key.String(), "$1"), isBreak), " ")
+func (d *Document) compared(p *point) string {
+	return strings.Join(strings.FieldsFunc(d.forms.version.ReplaceAllString(p.key.String(), "$1"), isBreak), " ")
 }
 
 // isBreak tells a space or a line break from other characters.

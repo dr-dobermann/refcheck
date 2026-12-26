@@ -1,11 +1,10 @@
 // Package reference finds references to design documents in the text of code
-// files (SRD-001, §3.3).
+// files (SRD-001, §3.3; SRD-002, §3.3).
 package reference
 
 import (
 	"bytes"
 	"errors"
-	"regexp"
 	"unicode/utf8"
 
 	"github.com/dr-dobermann/refcheck/internal/design"
@@ -14,7 +13,7 @@ import (
 // Problem is a problem of the form of a reference.
 type Problem int
 
-// Problems of form (SRD-001, §3.3, item 3).
+// Problems of form (SRD-001, §3.3, item 3; SRD-002, §3.3).
 const (
 	// None means that the reference is well-formed.
 	None Problem = iota
@@ -28,13 +27,24 @@ const (
 	// MissingComma means that no comma stands between the identifier and the
 	// place.
 	MissingComma
+	// Attached means that a letter, a digit or "_" stands right after the number
+	// of a section or an item.
+	Attached
+	// NestedItem means that the reference names an item inside another one.
+	NestedItem
+	// Slash means that a slash stands between two points.
+	Slash
+	// NoNumber means that no section number follows the sign "§".
+	NoNumber
+	// NoSection means that an item or a row has no section right before it.
+	NoSection
 )
 
 // Reference is a mention of a document or of one point of it.
 type Reference struct {
 	// Place is the point, or nil if the reference names the whole document. A
-	// reference with the problem Range or ItemList has the place at which the
-	// problem stands.
+	// reference with a problem has the place at which the problem stands, or the
+	// last one before it.
 	Place *design.Place
 	// ID is the identifier of the document.
 	ID string
@@ -51,31 +61,27 @@ type Reference struct {
 // returns none if the document or the section is unknown or ambiguous.
 type RowNames func(id, section string) []string
 
-// idForm is an identifier without the conditions on the text around it.
-var idForm = regexp.MustCompile(design.IDPattern)
-
 // Find returns the references of a file in the order of the text. A reference
 // that names several points gives one element for each of them; a reference
 // with a problem of form gives one element. Empty content is valid.
-func Find(src []byte, rows RowNames) ([]Reference, error) {
+func Find(src []byte, forms *design.Forms, rows RowNames) ([]Reference, error) {
+	if forms == nil {
+		return nil, errors.New("Find: nil forms")
+	}
+
 	if rows == nil {
 		return nil, errors.New("Find: nil rows")
 	}
 
 	var found []Reference
 
-	line, counted := 1, 0
+	// read is the end of the last reference: an identifier inside it, such as one
+	// in the name of a row, starts no other.
+	line, counted, read := 1, 0, 0
 
-	for pos := 0; ; {
-		at := idForm.FindIndex(src[pos:])
-		if at == nil {
-			return found, nil
-		}
-
-		start, end := pos+at[0], pos+at[1]
-		pos = end
-
-		if !standsAlone(src, start, end) {
+	for _, at := range forms.IDs(src) {
+		start, end := at[0], at[1]
+		if start < read || !standsAlone(src, start, end) {
 			continue
 		}
 
@@ -83,16 +89,19 @@ func Find(src []byte, rows RowNames) ([]Reference, error) {
 		counted = start
 
 		p := parser{
-			rows: rows,
-			id:   string(src[start:end]),
-			line: line,
-			at:   cursor{src: src, pos: end},
+			forms: forms,
+			rows:  rows,
+			id:    string(src[start:end]),
+			line:  line,
+			at:    cursor{src: src, pos: end},
 		}
 		p.parse()
 
 		found = append(found, p.found...)
-		pos = p.at.pos
+		read = p.at.pos
 	}
+
+	return found, nil
 }
 
 // standsAlone tells whether the text between start and end is not a part of a
