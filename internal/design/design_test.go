@@ -7,12 +7,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// forms are the default forms.
+var forms = func() *Forms {
+	f, err := NewForms(DefaultID, DefaultSection)
+	if err != nil {
+		panic(err)
+	}
+
+	return f
+}()
+
 // parse parses the body of a document after its first heading.
 func parse(t *testing.T, body string) *Document {
 	t.Helper()
 
-	doc, ok := Parse([]byte("# ADR-01: Title\n\n" + body))
-	require.True(t, ok)
+	doc, err := Parse([]byte("# ADR-01: Title\n\n"+body), forms)
+	require.NoError(t, err)
 
 	return doc
 }
@@ -55,9 +65,14 @@ func TestParseIdentifier_SRD001_T4(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			doc, ok := Parse([]byte(tt.src))
-			assert.Equal(t, tt.id != "", ok)
+			doc, err := Parse([]byte(tt.src), forms)
 			assert.Equal(t, tt.id, doc.ID())
+
+			if tt.id == "" {
+				assert.ErrorIs(t, err, ErrNotDocument)
+			} else {
+				assert.NoError(t, err)
+			}
 		})
 	}
 }

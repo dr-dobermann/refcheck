@@ -310,8 +310,8 @@ func TestAffects_SRD001_T3(t *testing.T) {
 
 func TestCompareInvalidParameters_SRD001_T9(t *testing.T) {
 	doc := parse(t, "")
-	other, ok := Parse([]byte("# ADR-99: Other"))
-	require.True(t, ok)
+	other, err := Parse([]byte("# ADR-99: Other"), forms)
+	require.NoError(t, err)
 
 	for _, none := range []*Document{nil, {}} {
 		_, err := Compare(none, doc)
@@ -320,6 +320,6 @@ func TestCompareInvalidParameters_SRD001_T9(t *testing.T) {
 		assert.EqualError(t, err, "Compare: no new version")
 	}
 
-	_, err := Compare(doc, other)
+	_, err = Compare(doc, other)
 	assert.EqualError(t, err, "Compare: the old version is "+doc.ID()+", the new one is ADR-99")
 }

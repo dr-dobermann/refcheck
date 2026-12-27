@@ -1,7 +1,7 @@
 package design
 
 import (
-	"regexp"
+	"errors"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -10,25 +10,14 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-// IDPattern is the regular expression of an identifier, "id" of SRD-001, §3.3,
-// without the conditions on the text around it.
-const IDPattern = `(?:SAD|ADR)-\d+(?:\.\d+)*`
+// Parse reads the points of a Markdown file. It returns ErrNotDocument if the
+// first heading has no identifier with a colon. Empty content is valid and is not
+// a document.
+func Parse(src []byte, forms *Forms) (*Document, error) {
+	if forms == nil {
+		return nil, errors.New("Parse: nil forms")
+	}
 
-var (
-	// idForm is the identifier at the start of the first heading.
-	idForm = regexp.MustCompile(`^(` + IDPattern + `):`)
-
-	// sectionForm is the number at the start of the heading of a section. The
-	// second group is the number of a part of an appendix, which the heading
-	// gives without the word "Appendix".
-	sectionForm = regexp.MustCompile(
-		`^(?:(\d+(?:\.\d+)*|Appendix [A-Z])|([A-Z](?:\.\d+)+))\.?(?: |$)`)
-)
-
-// Parse reads the points of a Markdown file. It returns false if the file is
-// not a design document: its first heading has no identifier with a colon.
-// Empty content is valid and is not a document.
-func Parse(src []byte) (*Document, bool) {
 	root := goldmark.New(goldmark.WithExtensions(extension.Table)).
 		Parser().Parse(text.NewReader(src))
 
@@ -38,17 +27,17 @@ func Parse(src []byte) (*Document, bool) {
 	}
 
 	if node == nil {
-		return nil, false
+		return nil, ErrNotDocument
 	}
 
-	id := idForm.FindStringSubmatch(rendered(node, src))
-	if id == nil {
-		return nil, false
+	id := forms.titleID(rendered(node, src))
+	if id == "" {
+		return nil, ErrNotDocument
 	}
 
 	p := parser{
 		src: src,
-		doc: &Document{id: id[1], sections: map[string]*section{}},
+		doc: &Document{id: id, forms: forms, sections: map[string]*section{}},
 	}
 
 	// Only children of the root are points: a list or a table inside another
@@ -59,7 +48,7 @@ func Parse(src []byte) (*Document, bool) {
 
 	p.doc.points = p.points()
 
-	return p.doc, true
+	return p.doc, nil
 }
 
 // parser collects the points of a document.
@@ -100,16 +89,11 @@ func (p *parser) addHeading(heading *ast.Heading) {
 		p.open = p.open[:len(p.open)-1]
 	}
 
-	form := sectionForm.FindStringSubmatch(rendered(heading, p.src))
-	if form == nil {
+	number := p.doc.forms.headingNumber(rendered(heading, p.src))
+	if number == "" {
 		p.addText(heading, nil)
 
 		return
-	}
-
-	number := form[1]
-	if number == "" {
-		number = "Appendix " + form[2]
 	}
 
 	s, ok := p.doc.sections[number]

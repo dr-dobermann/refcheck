@@ -24,7 +24,9 @@ const (
 // Document is a parsed design document.
 type Document struct {
 	sections map[string]*section
-	id       string
+	// forms are those that the document was read with.
+	forms *Forms
+	id    string
 	// points are the points that can be named, in document order.
 	points []*point
 }

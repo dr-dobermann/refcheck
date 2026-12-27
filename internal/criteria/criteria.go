@@ -17,6 +17,7 @@ import (
 type Criteria struct {
 	// before and after are the versions. One of them may be nil.
 	before, after *design.Document
+	forms         *design.Forms
 	changes       []Change
 }
 
@@ -36,24 +37,28 @@ type Change struct {
 
 // Read derives the criteria from the versions of a document. One of the paths
 // may be empty: a new document has no old version, a removed one has no new
-// version.
-func Read(oldPath, newPath string) (*Criteria, error) {
+// version. The forms hold for both versions and for the references.
+func Read(oldPath, newPath string, forms *design.Forms) (*Criteria, error) {
 	if oldPath == "" && newPath == "" {
 		return nil, errors.New("Read: neither an old nor a new version")
 	}
 
-	before, err := readDocument(oldPath)
+	if forms == nil {
+		return nil, errors.New("Read: nil forms")
+	}
+
+	before, err := readDocument(oldPath, forms)
 	if err != nil {
 		return nil, err
 	}
 
-	after, err := readDocument(newPath)
+	after, err := readDocument(newPath, forms)
 	if err != nil {
 		return nil, err
 	}
 
 	if before == nil || after == nil {
-		return &Criteria{before: before, after: after}, nil
+		return &Criteria{before: before, after: after, forms: forms}, nil
 	}
 
 	if before.ID() != after.ID() {
@@ -66,12 +71,12 @@ func Read(oldPath, newPath string) (*Criteria, error) {
 		return nil, err
 	}
 
-	return &Criteria{before: before, after: after, changes: changes}, nil
+	return &Criteria{before: before, after: after, forms: forms, changes: changes}, nil
 }
 
 // readDocument reads a version of the document. It returns nil if the path is
 // empty.
-func readDocument(path string) (*design.Document, error) {
+func readDocument(path string, forms *design.Forms) (*design.Document, error) {
 	if path == "" {
 		return nil, nil
 	}
@@ -81,10 +86,9 @@ func readDocument(path string) (*design.Document, error) {
 		return nil, err
 	}
 
-	doc, ok := design.Parse(content)
-	if !ok {
-		return nil, fmt.Errorf("%s: not a design document: "+
-			"its first heading does not start with an identifier and a colon", path)
+	doc, err := design.Parse(content, forms)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
 	return doc, nil
@@ -113,6 +117,16 @@ func compare(before, after *design.Document) ([]Change, error) {
 	}
 
 	return changes, nil
+}
+
+// References returns the references in the text of a file, to this document and
+// to others. Empty text is valid.
+func (c *Criteria) References(src []byte) ([]reference.Reference, error) {
+	if c == nil {
+		return nil, errors.New("Criteria.References: nil criteria")
+	}
+
+	return reference.Find(src, c.forms, c.RowNames)
 }
 
 // Changes returns the changes in the order of the new version. The one of the

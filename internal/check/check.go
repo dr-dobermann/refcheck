@@ -11,7 +11,6 @@ import (
 	"slices"
 
 	"github.com/dr-dobermann/refcheck/internal/criteria"
-	"github.com/dr-dobermann/refcheck/internal/reference"
 )
 
 // Options tell where the results go.
@@ -106,7 +105,7 @@ func inspect(rules *criteria.Criteria, path string) (report, error) {
 		return report{}, err
 	}
 
-	refs, err := reference.Find(content, rules.RowNames)
+	refs, err := rules.References(content)
 	if err != nil {
 		return report{}, fmt.Errorf("%s: %w", path, err)
 	}

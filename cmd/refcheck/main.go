@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/dr-dobermann/refcheck/internal/check"
 	"github.com/dr-dobermann/refcheck/internal/criteria"
+	"github.com/dr-dobermann/refcheck/internal/design"
 )
 
 // Exit codes besides 0 (SRD-001, FR-9).
@@ -20,7 +22,8 @@ const (
 	exitFailure = 2
 )
 
-const usage = `Usage: refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...]
+const usage = `Usage: refcheck [-v] [-id <form>] [-section <form>] [-old <file>] [-new <file>]
+                [--] [<file>...]
 
 Checks the references from the files to one design document. Prints a report for
 every file with findings: one line per wrong reference, path:line: message, and
@@ -30,7 +33,16 @@ old and new text and the places.
   -old <file>  the old version of the document
   -new <file>  the new version of the document; without it the document is
                removed, and every reference to it is wrong
+  -id <form>   the regular expression of a document identifier, by default
+               ` + design.DefaultID + `
+  -section <form>
+               the regular expression of a section number, by default
+               ` + design.DefaultSection + `
   -v           also name the files without findings and count all the files
+
+Both forms hold for the document and the references. A form describes the whole
+text and must not fit an empty one. With -id or -section, but without a version
+and files, only the forms are checked.
 
 A file that cannot be checked does not stop the others.
 
@@ -47,7 +59,11 @@ func main() {
 		fatal(err)
 	}
 
-	rules, err := criteria.Read(args.oldPath, args.newPath)
+	if args.formsOnly {
+		return
+	}
+
+	rules, err := criteria.Read(args.oldPath, args.newPath, args.forms)
 	if err != nil {
 		fatal(err)
 	}
@@ -87,9 +103,12 @@ func fatal(err error) {
 // arguments are the arguments of the command line. A path of a version is empty
 // if the version is not given.
 type arguments struct {
+	forms            *design.Forms
 	oldPath, newPath string
 	files            []string
 	verbose          bool
+	// formsOnly is set if there is nothing to check but the forms.
+	formsOnly bool
 }
 
 // parseArgs reads the arguments. An error contains the help. If the user asks
@@ -100,8 +119,14 @@ func parseArgs(list []string) (arguments, error) {
 	set := flag.NewFlagSet("refcheck", flag.ContinueOnError)
 	set.SetOutput(io.Discard)
 	set.BoolVar(&args.verbose, "v", false, "")
-	set.Func("old", "", setOnce(&args.oldPath))
-	set.Func("new", "", setOnce(&args.newPath))
+
+	var id, section string
+
+	for name, value := range map[string]*string{
+		"old": &args.oldPath, "new": &args.newPath, "id": &id, "section": &section,
+	} {
+		set.Func(name, "", setOnce(value))
+	}
 
 	err := set.Parse(list)
 	if errors.Is(err, flag.ErrHelp) {
@@ -113,11 +138,19 @@ func parseArgs(list []string) (arguments, error) {
 		return arguments{}, withHelp(err)
 	}
 
+	args.files = set.Args()
+
 	if args.oldPath == "" && args.newPath == "" {
-		return arguments{}, withHelp(errors.New("neither -old nor -new is given"))
+		args.formsOnly = len(args.files) == 0 && (id != "" || section != "")
+		if !args.formsOnly {
+			return arguments{}, withHelp(errors.New("neither -old nor -new is given"))
+		}
 	}
 
-	args.files = set.Args()
+	args.forms, err = design.NewForms(cmp.Or(id, design.DefaultID), cmp.Or(section, design.DefaultSection))
+	if err != nil {
+		return arguments{}, withHelp(err)
+	}
 
 	if i := slices.Index(args.files, ""); i >= 0 {
 		return arguments{}, withHelp(fmt.Errorf("empty path of file %d", i+1))
@@ -131,19 +164,19 @@ func withHelp(err error) error {
 	return fmt.Errorf("%w\n\n%s", err, usage)
 }
 
-// setOnce returns the function of a flag that sets the path. It refuses an empty
-// path and a second one.
-func setOnce(path *string) func(string) error {
+// setOnce returns the function of a flag that sets the text. It refuses an empty
+// text and a second one.
+func setOnce(text *string) func(string) error {
 	return func(value string) error {
 		if value == "" {
-			return errors.New("empty path")
+			return errors.New("empty value")
 		}
 
-		if *path != "" {
+		if *text != "" {
 			return errors.New("given twice")
 		}
 
-		*path = value
+		*text = value
 
 		return nil
 	}

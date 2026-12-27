@@ -3,6 +3,7 @@ package design
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Kind is the kind of a point.
@@ -20,7 +21,7 @@ const (
 // may start with 0.
 type Place struct {
 	// Section is the notation of the section without the sign "§": "3.1",
-	// "Appendix A.2".
+	// "2.13b", "Appendix A.2".
 	Section string
 	// Row is the name of a table row.
 	Row string
@@ -33,7 +34,7 @@ type Place struct {
 // String returns the notation of the place: "§3.1, item 4".
 func (p Place) String() string {
 	section := p.Section
-	if section != "" && section[0] >= '0' && section[0] <= '9' {
+	if section != "" && !strings.HasPrefix(section, appendix) {
 		section = "§" + section
 	}
 

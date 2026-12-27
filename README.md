@@ -39,12 +39,14 @@ The old version of a document is the one of the common ancestor with the main
 branch, the new one is in the working copy, committed or not. In CI fetch the
 whole history (`fetch-depth: 0` for `actions/checkout`).
 
-Adapt the variables at the start of the script. They are
+Adapt the variables at the start of the script. The last three are
 [pathspecs](https://git-scm.com/docs/gitglossary#Documentation/gitglossary.txt-pathspec)
 of git:
 
 | Variable | Default | Meaning |
 | :--- | :--- | :--- |
+| `id_form` | `(?:SAD\|ADR)-[0-9]+(?:\.[0-9]+)*` | The [form](#forms-of-numbers) of a document identifier |
+| `section_form` | `[0-9]+[a-z]?(?:\.[0-9]+[a-z]?)*` | The form of a section number |
 | `docs` | `docs/design` | The directory with the documents |
 | `not_docs` | `:!docs/design/ru` | Files in it that are no documents, such as translations |
 | `code` | everything except `docs` and Markdown | Files that are searched for references |
@@ -62,7 +64,8 @@ code=(. ":!$docs" ':!*.md' ':!*.pb.go')
 ## Check of one document
 
 ```text
-refcheck [-v] [-old <file>] [-new <file>] [--] [<file>...]
+refcheck [-v] [-id <form>] [-section <form>] [-old <file>] [-new <file>]
+         [--] [<file>...]
 ```
 
 At least one version is required. With `-new` only, the references are checked.
@@ -111,6 +114,7 @@ A file that cannot be read is named on stderr and does not stop the others.
 | :--- | :--- |
 | `ADR-07.02` | The whole document |
 | `ADR-07.02, §3.1` | A section, with everything inside |
+| `ADR-07.02, §2.13b.1e` | A section whose number has letters |
 | `ADR-07.02, Appendix A.2` | A section of an appendix |
 | `ADR-07.02, §3.1, item 4` | An item of a numbered list |
 | `ADR-07.02, §3.1, items 1, 2 and 4` | Several items |
@@ -119,6 +123,12 @@ A file that cannot be read is named on stderr and does not stop the others.
 
 * A reference has no version: the code follows the document as it is now.
 * A range such as `§3.1-3.4` is not allowed: name every point.
+* A slash is not allowed either: write `§2.2 and §2.3`, not `§2.2/§2.3`.
+* An item or a row needs its section right before it: `§3.1, item 4`, not
+  `item 4`. An item inside another item cannot be named.
+* What is attached to a number is an error, not an explanation: `§2.13zz`,
+  `item 1b`. So is `§` without a number. The script also reports a letter
+  attached to an identifier: `ADR-07.02x`.
 * A reference may continue on the next line of a comment.
 * Text after a reference is an explanation and is ignored.
 
@@ -129,8 +139,28 @@ a colon: `# ADR-07.02: Rules`. Its points are headings with a number
 (`### 3.1. Registry`, `## Appendix A. Fields`), items of numbered lists and rows
 of tables. Give such a file no metadata block (`---`) at the start.
 
+A part of a section number may end with one letter `a`–`z`: `### 2.13b`,
+`#### 2.13b.1e`. `§2.13` and `§2.13b` are two different sections.
+
 The exact rules and the known limits are in
-[SRD-001](docs/design/SRD-001-documents-and-references.md).
+[SRD-001](docs/design/SRD-001-documents-and-references.md) and
+[SRD-002](docs/design/SRD-002-forms-of-numbers.md), which adds letters and forms.
+
+### Forms of numbers
+
+If your documents have other identifiers or numbers, set their forms in the
+script (`id_form`, `section_form`) or with the options `-id` and `-section`. A
+form is a regular expression that holds for documents and references alike:
+
+```sh
+id_form='RFC-[0-9]+'                      # RFC-12
+section_form='[0-9]+(?:\.[0-9]+)*'        # no letters
+```
+
+It describes the whole text, without `^`, `$` and spaces, in the syntax that Go
+and PCRE share; write a digit as `[0-9]`. A form that is invalid or fits an empty
+text is refused with the exit code 2. `refcheck -id <form> -section <form>` without
+a document checks only the forms.
 
 ## Development
 
