@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document ID | SAD-001 |
-| Status | Draft |
+| Status | Accepted |
 | Version | v.2.1 |
 | Date | 2026-12-26 |
 | Owner | Ruslan Gabitov |

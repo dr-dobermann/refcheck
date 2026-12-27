@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document ID | SRD-002 |
-| Status | Draft |
+| Status | Accepted |
 | Version | v.1.0 |
 | Date | 2026-12-26 |
 | Owner | Ruslan Gabitov |
