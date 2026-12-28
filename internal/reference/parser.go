@@ -144,7 +144,7 @@ func (p *parser) place(c cursor) bool {
 	return true
 }
 
-// unfinished reports a sign without a number, and an item or a row without a
+// unfinished reports a sign without a number, an appendix without a letter, and an item or a row without a
 // section. After a break without a marker the text may be code.
 func (p *parser) unfinished(c cursor) bool {
 	if c.bare {
@@ -154,6 +154,8 @@ func (p *parser) unfinished(c cursor) bool {
 	problem := NoSection
 	if _, ok := c.sign(); ok {
 		problem = NoNumber
+	} else if _, ok := numberedAppendix(c); ok {
+		problem = NoLetter
 	} else if _, ok := inner(c); !ok {
 		return false
 	}
@@ -458,7 +460,27 @@ func (p *parser) point(c cursor) (cursor, bool) {
 		return end, true
 	}
 
+	if end, ok := numberedAppendix(c); ok {
+		return end, true
+	}
+
 	return inner(c)
+}
+
+// numberedAppendix reads "Appendix 1": an appendix has a letter. After a break
+// without a marker the number may be code.
+func numberedAppendix(c cursor) (cursor, bool) {
+	word, ok := c.literal("Appendix")
+	if !ok {
+		return c, false
+	}
+
+	number, ok := word.spaces()
+	if !ok || number.bare {
+		return c, false
+	}
+
+	return number.digits()
 }
 
 // atNumber tells whether the number of an item or of a section without its sign

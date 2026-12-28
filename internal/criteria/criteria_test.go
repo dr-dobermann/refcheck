@@ -146,6 +146,10 @@ func TestMessages_SRD001_T7(t *testing.T) {
 	}
 }
 
+func TestAppendixNumber_SRD003_T3(t *testing.T) {
+	assert.Equal(t, []string{`ADR-1: a letter is required right after "Appendix"`}, messages(t, "// ADR-1, Appendix 1", "", retries))
+}
+
 func TestOrderOfConditions_SRD001_T7(t *testing.T) {
 	const repeated = "ADR-1, §3: the place is ambiguous, refer to the document"
 

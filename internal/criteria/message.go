@@ -22,6 +22,7 @@ var (
 		reference.Slash:        `a slash is not allowed, name every point with a comma or "and"`,
 		reference.NoNumber:     `a section number is required right after "§"`,
 		reference.NoSection:    "a section is required right before an item or a row",
+		reference.NoLetter:     `a letter is required right after "Appendix"`,
 	}
 
 	missing = map[design.Kind]string{

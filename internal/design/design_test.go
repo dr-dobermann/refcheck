@@ -1,6 +1,7 @@
 package design
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -89,6 +90,40 @@ func TestSections_SRD001_T4(t *testing.T) {
 	for _, s := range []string{"2", "A.2", "Notes", "4", "5", "6"} {
 		assert.Equal(t, Missing, find(t, doc, sec(s)), s)
 	}
+}
+
+// The examples of the section "Requirements for documents" of the README.
+func TestReadmeExamples_SRD001_T4(t *testing.T) {
+	forms, err := NewForms(DefaultID, DefaultSection)
+	require.NoError(t, err)
+
+	for _, title := range []string{"# ADR-07.02 Rules", "# ADR-07.02 - Rules", "# Design ADR-07.02: Rules", "---\na: b\n---\n\n# ADR-07.02: Rules"} {
+		_, err = Parse([]byte(title+"\n"), forms)
+		require.ErrorIs(t, err, ErrNotDocument, title)
+	}
+
+	for heading, want := range map[string]string{
+		"## 3. Rules": "3", "### 3.1. Registry": "3.1", "### 3.1a. Marks": "3.1a", "## Appendix A. Fields": "Appendix A", "### A.1. Types": "Appendix A.1", "## 3 steps": "3",
+		"## 3) Rules": "", "## §3 Rules": "", "## 3: Rules": "", "## Section 3": "", "**3. Rules**": "", "## Appendix 1. Fields": "",
+	} {
+		doc, err := Parse([]byte("# ADR-07.02: Rules\n\n"+heading+"\n"), forms)
+		require.NoError(t, err)
+
+		if want == "" {
+			assert.Empty(t, doc.sections, heading)
+
+			continue
+		}
+
+		assert.Equal(t, Unique, find(t, doc, sec(want)), heading)
+	}
+
+	const table = "| K | V |\n|---|---|\n| a | b |\n|  | c |\n"
+
+	doc := parse(t, "## 1. A\n\n1. x\n1. y\n\n"+table+"\n## 2. B\n\n* x\n\n  "+strings.ReplaceAll(table, "\n|", "\n  |")+"\n> "+strings.ReplaceAll(table, "\n|", "\n> |"))
+	assert.Equal(t, map[int]int{1: 1, 2: 1}, doc.sections["1"].items)
+	assert.Equal(t, []string{"a"}, doc.sections["1"].rowNames)
+	assert.Empty(t, doc.sections["2"].rowNames)
 }
 
 func TestSectionEnd_SRD001_T4(t *testing.T) {

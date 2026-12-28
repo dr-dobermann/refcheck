@@ -29,7 +29,7 @@ The issue asks for a version in the references between documents. The owner has 
 ## 2. Requirements
 
 * **FR-1. Marks.** Marks of Markdown in a reference are ignored by the rules of §3.1, in every file.
-* **FR-2. Missing comma.** A point without a comma or another separator before it is a problem of form by §3.2, in every file.
+* **FR-2. Missing comma.** A point without a comma or another separator before it is a problem of form by §3.2, in every file, and so is an appendix with a number.
 * **FR-3. Version.** A version after an identifier is a problem of form by §3.3, in every file.
 * **FR-4. Name of the document.** In the document itself its name is affected by nothing, by §3.4.
 * **FR-5. Script.** `scripts/refcheck.sh` checks the references of the documents listed in its variable `living` together with the code, by §3.7.
@@ -63,7 +63,7 @@ The issue asks for a version in the references between documents. The owner has 
 ### 3.2. What Stands Before a Point
 
 1. Before a point stands a separator of SRD-001, §3.3, or after the identifier a comma, and nothing else but spaces and marks.
-2. A **gap** is any sequence of spaces, marks, separators, `(`, `/`, `:`, `-`, `–` and `—` in any order, with at most one line break of SRD-001, FR-5. It may be empty, as in `**§1**§2`. `Appendix` is a mark of a point only if a section can be read there: `ADR-1: Appendix layout` has none. If a gap that item 1 does not allow stands between an identifier, a section, an item or a row and a mark of a point (SRD-002, §3.3), this is the problem Missing comma, unless it is a range or a slash by SRD-002, §3.3:
+2. A **gap** is any sequence of spaces, marks, separators, `(`, `/`, `:`, `-`, `–` and `—` in any order, with at most one line break of SRD-001, FR-5. It may be empty, as in `**§1**§2`. `Appendix` is a mark of a point only if a section can be read there or a number follows (item 5): `ADR-1: Appendix layout` has none. If a gap that item 1 does not allow stands between an identifier, a section, an item or a row and a mark of a point (SRD-002, §3.3), this is the problem Missing comma, unless it is a range or a slash by SRD-002, §3.3:
 
    | Between | Examples |
    | :--- | :--- |
@@ -72,6 +72,7 @@ The issue asks for a version in the references between documents. The owner has 
 
 3. The message names the last point before the problem, or the document if there is none: `ADR-1, §2: a comma is required right before the place`. The word `right` is new in it.
 4. Any other character ends the reference, `)` among them: in `(see ADR-1, §2), §4` the text after the parenthesis is an explanation. After a line break without a comment marker a gap is no problem (SRD-002, §3.3, item 6).
+5. `Appendix`, spaces and a digit are a mark of a point too. Where a point may stand, this is the problem No letter: `ADR-1: a letter is required right after "Appendix"` for `ADR-1, Appendix 1`. The message names the last point before it, as in item 3.
 
 ### 3.3. Version in a Reference
 
@@ -163,7 +164,7 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 | Package | Change |
 | :--- | :--- |
 | `internal/design` | `ParseScope(text, forms) (Scope, error)`. `Document.Scope(scope) ([]Listed, error)`: the places of the scope in order, each with whether it is ambiguous; the errors are those of §3.5, item 5. |
-| `internal/reference` | The reading of §3.1 to §3.3. No exported name changes. |
+| `internal/reference` | The reading of §3.1 to §3.3. The new problem `NoLetter`. |
 | `internal/criteria` | `Change.Affects` receives whether the reference stands in the new version itself. `Unreferenced(refs)` gives the lines of the list. |
 | `internal/check` | With a scope it collects the places that the files refer to, and prints the list after the last file. It tells the criteria whether a file is the new version itself. |
 | `cmd/refcheck` | The option `-unreferenced` |
@@ -206,7 +207,7 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 | :--- | :--- | :--- |
 | T-1 | FR-1 | Every mark of §3.1 at every boundary of a reference with all kinds of points: the result is that of the text without marks. Several marks in a row, in links with formatted text among them. `_` that opens, closes and does neither. Marks inside a token, after the last one, after each comment marker. Each text that ends a reference, before a number, a point and the word `row`. |
 | T-2 | FR-1 | Every step of §3.1, item 5: names with marks around and inside, with `_` and `*` of their own, with a backslash, with a link around it, with several spaces and a line break, with each form of `§`, a longer and a shorter name; the names of §4.1. On random texts the result equals that of a listing of all ways to leave marks out, for names that start with a letter. |
-| T-3 | FR-2 | Every character of a gap alone and beside a separator, between every pair of §3.2, item 2; every example of §3.2 and of SAD-001, §3.1, item 10; near misses; after a break with and without a marker. |
+| T-3 | FR-2 | Every character of a gap alone and beside a separator, between every pair of §3.2, item 2; every example of §3.2 and of SAD-001, §3.1, item 10; near misses; after a break with and without a marker; an appendix with a number at every place of a point. |
 | T-4 | FR-3 | Every example of §3.3; an `edition` after every character of a gap, with marks and spaces between its parts; near misses, such as `ADR-1 value` and `ADR-1 v.x`; after a break with and without a marker. |
 | T-5 | FR-4 | The document checks itself, under the same and another path: its title and its identifier in the first table are not affected; a point and the same text in another file are. |
 | T-6 | FR-5 | In temporary repositories: an empty `living`; a document with a right and a wrong reference, one with a version, one that a change affects; one left out; an unknown document and an attached letter; code and documents that refer to one document; a file of both arrays. |
@@ -234,7 +235,7 @@ None.
 1. T-1 to T-9 pass with the race detector; `make check` passes.
 2. Every added or changed function is covered to at least 80 %.
 3. The script passes on its own repository. Its list `living` is empty there: the examples in SAD-001 name documents that do not exist.
-4. The README describes the marks, the option, the variable and the new errors, and says that documents refer to each other without a version.
+4. The README describes the marks, the option, the variable and the new errors, says that documents refer to each other without a version, and states the requirements for a document.
 
 ---
 

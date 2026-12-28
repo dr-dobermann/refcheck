@@ -293,6 +293,17 @@ func TestGapExamples_SRD003_T3(t *testing.T) {
 	})
 }
 
+// An appendix has a letter: with a number it names nothing.
+func TestAppendixNumber_SRD003_T3(t *testing.T) {
+	checkAll(t, map[string][]string{
+		"ADR-1 [no letter]":     {"ADR-1, Appendix 1", "ADR-1, Appendix 12.3", "ADR-1, `Appendix` **1**", "// ADR-1, Appendix\n// 1", "ADR-1, _Appendix 1_"},
+		"ADR-1, §2 [no letter]": {"ADR-1, §2, Appendix 1", "ADR-1, §2 and Appendix 1", "ADR-1, §2; Appendix 1, §3"},
+		"ADR-1 [missing comma]": {"ADR-1 Appendix 1", "ADR-1 (Appendix 1)", "ADR-1: Appendix 1"},
+		"ADR-1, §2 [slash]":     {"ADR-1, §2/Appendix 1"},
+		"ADR-1":                 {"ADR-1, Appendix", "ADR-1, Appendix x1", "ADR-1, Appendix1", "ADR-1, Appendix\n1", "ADR-1, appendix 1", "ADR-1, Appendix -1"},
+	})
+}
+
 // With an own form the identifier of a document can look like a point.
 func TestGapBeforeID_SRD003_T3(t *testing.T) {
 	own, err := design.NewForms(`(?:ADR-|§D)[0-9]+`, design.DefaultSection)

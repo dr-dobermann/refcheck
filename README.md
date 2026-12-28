@@ -136,6 +136,7 @@ A file that cannot be read is named on stderr and does not stop the others.
 * Marks of Markdown are ignored: `` **ADR-07.02**, §3.2, row `Gate G0` ``. An
   identifier between `_` is not found.
 * A slash is not allowed either: write `§2.2 and §2.3`, not `§2.2/§2.3`.
+* An appendix has a letter: `Appendix A`, not `Appendix 1`.
 * An item or a row needs its section right before it: `§3.1, item 4`, not
   `item 4`. An item inside another item cannot be named.
 * What is attached to a number is an error, not an explanation: `§2.13zz`,
@@ -144,15 +145,30 @@ A file that cannot be read is named on stderr and does not stop the others.
 * A reference may continue on the next line of a comment.
 * Text after a reference is an explanation and is ignored.
 
-## Documents
+## Requirements for documents
 
-A document is a Markdown file whose first heading starts with an identifier and
-a colon: `# ADR-07.02: Rules`. Its points are headings with a number
-(`### 3.1. Registry`, `## Appendix A. Fields`), items of numbered lists and rows
-of tables. Give such a file no metadata block (`---`) at the start.
+refcheck reads documents of one format. A document that does not follow it cannot
+be referred to correctly.
 
-A part of a section number may end with one letter `a`–`z`: `### 2.13b`,
-`#### 2.13b.1e`. `§2.13` and `§2.13b` are two different sections.
+| Part | Required | Not recognised |
+| :--- | :--- | :--- |
+| Title, the first heading | `# ADR-07.02: Rules`: an identifier and a colon right after it | `# ADR-07.02 Rules`, `# ADR-07.02 - Rules`, `# Design ADR-07.02: Rules` |
+| Section | `## 3. Rules`, `### 3.1. Registry`, `### 3.1a. Marks`: a number, a period, a space and a name | `## 3) Rules`, `## §3 Rules`, `## 3: Rules`, `## Section 3`, `**3. Rules**` |
+| Appendix | `## Appendix A. Fields`, `### A.1. Types` | `## Appendix 1. Fields` |
+| Item | An item of a numbered list right in the section | An item of a bulleted or a nested list |
+| Table row | A row under the header of a table right in the section, with a text in its first cell | The header, a row with an empty first cell, a table inside a list or a quote |
+
+* A section number is used once in a document. `§3.1` and `§3.1a` are two
+  different sections.
+* A section has one numbered list, so that its numbers do not repeat.
+* The names of rows do not repeat within a section.
+* A heading without a number is allowed, but it cannot be named.
+* A heading that starts with a number is always a section, also without the
+  period: `## 3 steps` is section 3. Start such a heading with a word.
+* The number of an item is the one that a reader sees: a list written as `1.`,
+  `1.` has the items 1 and 2.
+* The level of a heading (`##`, `###`) decides which section contains it.
+* The file has no metadata block (`---`) before the title.
 
 The exact rules and the known limits are in
 [SRD-001](docs/design/SRD-001-documents-and-references.md),
