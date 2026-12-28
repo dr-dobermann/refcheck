@@ -43,8 +43,12 @@ func Parse(src []byte, forms *Forms) (*Document, error) {
 	// A heading with an identifier has at least one line. If the source does not
 	// start with the identifier as it is rendered ("ADR\-1"), no reference is found
 	// there, and the first one of the line is a real one.
+	// The form of an identifier may start with a mark itself ("*1").
 	titleLine := 0
-	if start := node.Lines().At(0).Start; bytes.HasPrefix(bytes.TrimLeft(src[start:], titleMarks), []byte(id)) {
+	start := node.Lines().At(0).Start
+
+	if title := src[start:]; bytes.HasPrefix(title, []byte(id)) ||
+		bytes.HasPrefix(bytes.TrimLeft(title, titleMarks), []byte(id)) {
 		titleLine = 1 + bytes.Count(src[:start], []byte("\n"))
 	}
 

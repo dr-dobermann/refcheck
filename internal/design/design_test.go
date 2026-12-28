@@ -334,6 +334,14 @@ func TestTitleLine_SRD003_T5(t *testing.T) {
 		assert.Equal(t, want, doc.TitleLine(), text)
 	}
 
-	var doc *Document
+	// A form of a project can start with a mark itself.
+	marked, err := NewForms(`\*[0-9]+`, DefaultSection)
+	require.NoError(t, err)
+
+	doc, err := Parse([]byte("a\n\n# *1: V2"), marked)
+	require.NoError(t, err)
+	assert.Equal(t, 3, doc.TitleLine())
+
+	doc = nil
 	assert.Zero(t, doc.TitleLine())
 }
