@@ -128,7 +128,7 @@ func TestMessages_SRD001_T7(t *testing.T) {
 		"ADR-1, §1-2":               "ADR-1, §1: a range is not allowed, name every point",
 		"ADR-1, §1, items 1-2":      "ADR-1, §1, item 1: a range is not allowed, name every point",
 		"ADR-1, §1, item 1, 2":      `ADR-1, §1, item 1: write several items as "items 1 and 2"`,
-		"ADR-1 §1":                  "ADR-1: a comma is required before the place",
+		"ADR-1 §1":                  "ADR-1: a comma is required right before the place",
 		"ADR-1, §1.9":               "ADR-1, §1.9: no such section",
 		"ADR-1, Appendix B":         "ADR-1, Appendix B: no such section",
 		"ADR-1, §1, item 9":         "ADR-1, §1, item 9: no such item",

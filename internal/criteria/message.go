@@ -16,7 +16,7 @@ var (
 		reference.Version:      "a reference must not contain a version",
 		reference.Range:        "a range is not allowed, name every point",
 		reference.ItemList:     `write several items as "items 1 and 2"`,
-		reference.MissingComma: "a comma is required before the place",
+		reference.MissingComma: "a comma is required right before the place",
 		reference.Attached:     `a letter, a digit or "_" is attached to the number`,
 		reference.NestedItem:   "a nested item cannot be named, refer to this one",
 		reference.Slash:        `a slash is not allowed, name every point with a comma or "and"`,

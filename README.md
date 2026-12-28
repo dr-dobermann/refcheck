@@ -123,6 +123,11 @@ A file that cannot be read is named on stderr and does not stop the others.
 
 * A reference has no version: the code follows the document as it is now.
 * A range such as `§3.1-3.4` is not allowed: name every point.
+* Only a comma, `;` or `and` joins a point to the text before it. A space alone,
+  a parenthesis, a colon, a dash or a slash is an error: `ADR-07.02 §3.1`,
+  `ADR-07.02 (§3.1)`, `§3.1 (item 4)`.
+* Marks of Markdown are ignored: `` **ADR-07.02**, §3.2, row `Gate G0` ``. An
+  identifier between `_` is not found.
 * A slash is not allowed either: write `§2.2 and §2.3`, not `§2.2/§2.3`.
 * An item or a row needs its section right before it: `§3.1, item 4`, not
   `item 4`. An item inside another item cannot be named.
