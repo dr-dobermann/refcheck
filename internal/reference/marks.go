@@ -8,6 +8,10 @@ import (
 // punctuation has the characters that a backslash escapes in Markdown.
 var punctuation = []byte("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
 
+// maxDepth is the most pairs that may stand inside each other in the address of a
+// link. It limits the time for a line with many opening ones.
+const maxDepth = 32
+
 // joints are the characters of a gap besides the slash.
 var joints = []string{",", ";", "(", ":", "-", "–", "—"}
 
@@ -48,6 +52,7 @@ func (c cursor) underscore() (cursor, bool) {
 	before, _ := utf8.DecodeLastRune(c.src[:c.pos])
 
 	text := next.beforeText()
+	next.textAt = text.pos
 	_, signed := text.sign()
 
 	if !isWord(before) && (signed || text.atWord()) {
@@ -68,13 +73,37 @@ func (c cursor) address() cursor {
 			continue
 		}
 
-		line, _, _ := bytes.Cut(inner.rest(), []byte("\n"))
-		if n := bytes.IndexByte(line, pair[1]); n >= 0 {
+		if n := pairEnd(inner.rest(), pair); n >= 0 {
 			return inner.move(n + 1)
 		}
 	}
 
 	return c
+}
+
+// pairEnd returns the position of the character that closes a pair opened before
+// the text, or of the first closing one if the pair is not closed on the line.
+// It returns -1 if there is none.
+func pairEnd(text []byte, pair string) int {
+	first := -1
+
+	for i, depth := 0, 1; i < len(text) && text[i] != '\n' && depth <= maxDepth; i++ {
+		switch text[i] {
+		case pair[0]:
+			depth++
+		case pair[1]:
+			depth--
+			if depth == 0 {
+				return i
+			}
+
+			if first < 0 {
+				first = i
+			}
+		}
+	}
+
+	return first
 }
 
 // atCommentEnd tells whether the "*/" of a comment stands at the cursor. After
@@ -93,6 +122,10 @@ func (c cursor) atCommentEnd() bool {
 // beforeText skips the characters of marks that can stand before a text, whether
 // they are marks here or not.
 func (c cursor) beforeText() cursor {
+	if c.pos < c.textAt {
+		return c.move(c.textAt - c.pos)
+	}
+
 	return c.move(len(c.rest()) - len(bytes.TrimLeft(c.rest(), "`*[_")))
 }
 
@@ -151,14 +184,14 @@ func (c cursor) slash() (cursor, bool) {
 
 // gap skips everything that may join two points by mistake: spaces with at most
 // one line break, marks, separators, parentheses, dashes, colons and slashes
-// (SRD-003, §3.2).
+// (SRD-003, §3.2). It ends before a line that starts with "*".
 func (c cursor) gap() cursor {
 	broken := false
 
 	for {
 		next, _ := c.loose()
 
-		if after, ok := next.textBreak(); ok && !broken {
+		if after, ok := next.textBreak(); ok && !broken && !next.beforeStar() {
 			next, broken = after, true
 		}
 
@@ -169,6 +202,14 @@ func (c cursor) gap() cursor {
 
 		c = next
 	}
+}
+
+// beforeStar tells whether the next line starts with "*". That may be a list item
+// of Markdown or the next line of a comment: only a separator goes over it.
+func (c cursor) beforeStar() bool {
+	next, ok := c.nextLine()
+
+	return ok && bytes.HasPrefix(next.rest(), []byte("*"))
 }
 
 // textBreak skips a line break as lineBreak does, unless a list item starts on

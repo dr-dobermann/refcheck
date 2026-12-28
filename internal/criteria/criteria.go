@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/dr-dobermann/refcheck/internal/design"
 	"github.com/dr-dobermann/refcheck/internal/reference"
@@ -120,13 +121,26 @@ func compare(before, after *design.Document) ([]Change, error) {
 }
 
 // References returns the references in the text of a file, to this document and
-// to others. Empty text is valid.
-func (c *Criteria) References(src []byte) ([]reference.Reference, error) {
+// to others. Empty text is valid. If the text is the new version itself, which
+// own tells, the identifier of its title is no reference (SRD-003, §3.4).
+func (c *Criteria) References(src []byte, own bool) ([]reference.Reference, error) {
 	if c == nil {
 		return nil, errors.New("Criteria.References: nil criteria")
 	}
 
-	return reference.Find(src, c.forms, c.RowNames)
+	refs, err := reference.Find(src, c.forms, c.RowNames)
+	if err != nil || !own {
+		return refs, err
+	}
+
+	title := slices.IndexFunc(refs, func(ref reference.Reference) bool {
+		return ref.Line == c.after.TitleLine()
+	})
+	if title < 0 {
+		return refs, nil
+	}
+
+	return slices.Delete(refs, title, title+1), nil
 }
 
 // Changes returns the changes in the order of the new version. The one of the

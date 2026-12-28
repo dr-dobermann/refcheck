@@ -315,7 +315,8 @@ func TestHelp_SRD001_T8(t *testing.T) {
 		"-v also name the files without findings and count all the files",
 		"-id <form> the regular expression of a document identifier, by default (?:SAD|ADR)-[0-9]+(?:\\.[0-9]+)* ",
 		"-section <form> the regular expression of a section number, by default [0-9]+[a-z]?(?:\\.[0-9]+[a-z]?)* ",
-		"Both forms hold for the document and the references. A form describes the whole text and must not fit an empty one.",
+		"Both forms hold for the document and the references. A form describes the whole text and must not fit an empty one. " +
+			"With -id or -section, but without a version and files, only the forms are checked.",
 		"Prints a report for every file with findings: one line per wrong reference, path:line: message, " +
 			"and with both versions every changed or removed point that the file refers to, " +
 			"its old and new text and the places.",

@@ -45,7 +45,7 @@ The issue asks for a version in the references between documents. The owner has 
 
 1. A **mark** is one of these texts:
    * `` ` ``, `*` or `[`;
-   * `]`, together with a text in `(…)` or `[…]` right after it, if there is one, up to the first `)` or `]` of the same line;
+   * `]`, together with a text in `(…)` or `[…]` right after it, if there is one. It ends on the same line, at the `)` or `]` that closes it: pairs inside it, at most 31 in each other, belong to it, as in `[ADR-1](rules(v2).md)`. If none closes it or the pairs are deeper, it ends at its first `)` or `]` before that depth; without one there it is not skipped;
    * `_`, if it opens or closes: it opens if no letter or digit stands right before it and, after any `` ` ``, `*`, `[` and `_`, a letter, a digit or `§` follows; any later one of the same reference closes.
 2. Between two tokens of a reference any number of marks may stand in any order, on both sides of the spaces that are allowed there. They are ignored: the reference is read as the same text without them, the problems of form too. So ``§2.2/`§2.3` `` has a slash, and `§2.2**b**` an attached text.
 3. The **tokens** are an identifier, each part of an `edition` (§3.3), the sign `§` with its number, the word `Appendix`, the letter of an appendix with the number after it, `item`, `items`, `row`, `and`, the number of an item, and each of `,` `;` `(` `)` `/` `:` and the dashes. A mark inside a token is not ignored: after ``§`3` `` the number is missing. If marks split a section or the letter of an appendix from a period and a digit after it, on either side of the period, this is an attached text: `**§2**.3`, `§2.**3**`. An item split so is a nested item: `item **1**.6`. For the name of a row item 5 holds.
@@ -71,7 +71,7 @@ The issue asks for a version in the references between documents. The owner has 
    | Two points | `§2 item 1`, `§2 (item 1)`, `§2, (item 1)`, `§1 and (§2)`, `§1 (and §2)`, `§1 — §2`, `item 1 (§3)` |
 
 3. The message names the last point before the problem, or the document if there is none: `ADR-1, §2: a comma is required right before the place`. The word `right` is new in it.
-4. Any other character ends the reference, `)` among them: in `(see ADR-1, §2), §4` the text after the parenthesis is an explanation. After a line break without a comment marker a gap is no problem (SRD-002, §3.3, item 6).
+4. Any other character ends the reference, `)` among them: in `(see ADR-1, §2), §4` the text after the parenthesis is an explanation. After a line break without a comment marker a gap is no problem (SRD-002, §3.3, item 6). A gap also ends before a line that starts with `*` after its indentation: in Markdown this may be a list item, such as `* See ADR-1` and `* §2 describes` on the next line. A separator goes over such a line as over any other: `/* ADR-1,` and ` * §2 */`.
 5. `Appendix`, spaces and a digit are a mark of a point too. Where a point may stand, this is the problem No letter: `ADR-1: a letter is required right after "Appendix"` for `ADR-1, Appendix 1`. The message names the last point before it, as in item 3.
 
 ### 3.3. Version in a Reference
@@ -84,11 +84,13 @@ The issue asks for a version in the references between documents. The owner has 
 
    Here `sp` is any number of spaces of one line. So `ADR-1 v.2`, `ADR-1, v2`, `ADR-1 (v.2)`, `ADR-1: v.2`, `ADR-1 v. 2` and `**ADR-1** V.2` are errors. Before, the last three passed in silence, and a point after them was not checked. The digit is enough: what follows it does not matter.
 2. The problem names the document: `ADR-1: a reference must not contain a version`. It goes before Missing comma: `ADR-1 (v.2, §1)` has only this problem.
-3. A version in any other place, such as `ADR-1, §3 v.2`, is an explanation, and so is one after a line break without a comment marker, as before.
+3. A version in any other place, such as `ADR-1, §3 v.2`, is an explanation, and so is one after a line break without a comment marker, as before, or on a line that starts with `*` (§3.2, item 4).
 
 ### 3.4. The Document Itself
 
 If the file given with `-new` is also one of the checked files, a reference to the whole document in it is affected by nothing (SAD-001, §3.2, item 5). The two are the same file if the system says so, however their paths are written. A reference to a point there is treated as in any other file.
+
+The identifier in the title of the document is no reference there, so what follows it is no problem of form: `# ADR-1: V2 rollout`. This holds for a title that starts with the identifier as README requires; marks of Markdown around it do no harm. Any other mention, also one in the title, is a reference.
 
 ### 3.5. Points Without a Reference
 
@@ -150,7 +152,7 @@ ADR-01, §1, row R-2: no reference
 
 ### 3.7. Script
 
-1. The array `living` stands next to `code`: pathspecs of the documents that are still edited, whose references are checked. By default it is empty, and then nothing is searched for it: for git an empty list of paths means every file.
+1. The array `living` stands next to `code`: pathspecs of the documents that are still edited, whose references are checked. By default it is empty, and then nothing is searched for it: for git an empty list of paths means every file. The same holds for an empty `code`.
 2. Its files are searched for identifiers as those of `code` are (SRD-001, §3.6, items 4 and 5; SRD-002, §3.4, item 4): unknown documents and attached letters are reported in the same list.
 3. The utility is started once for every document, with the files of both arrays. A file of both is checked once.
 4. The script does not use `-unreferenced`: the scope depends on the question.
@@ -174,8 +176,8 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 | :--- | :--- |
 | `internal/design` | `ParseScope(text, forms) (Scope, error)`. `Document.List(scope) ([]Listed, error)`: the places of the scope in order, each with whether it is ambiguous. |
 | `internal/reference` | The reading of §3.1 to §3.3. The new problem `NoLetter`. |
-| `internal/criteria` | `Change.Affects` receives whether the reference stands in the new version itself. `Criteria.List(scope)` gives a list or an error of §3.5, item 5; the list takes the references of every file and gives the lines. |
-| `internal/check` | It gives the references of every file to the list and prints the list after the last file. It tells the criteria whether a file is the new version itself. |
+| `internal/criteria` | `Change.Affects` receives whether the reference stands in the new version itself. `Criteria.References` receives the same and leaves out the title. `Criteria.List(scope)` gives a list or an error of §3.5, item 5; the list takes the references of every file and gives the lines. |
+| `internal/check` | It receives the scope, makes the list for one run before the first file, gives it the references of every file and prints it after the last one. It tells the criteria whether a file is the new version itself. |
 | `cmd/refcheck` | The option `-unreferenced` |
 
 ---
@@ -191,10 +193,14 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 | | **In every file (Chosen)** | One notation. |
 | One document for the three parts of issue #4 | A document of its own for the points without a reference | Rejected by the owner. The parts share the notation and the output. |
 | | **One, with three milestones (Chosen)** | |
+| A line that starts with `*`: a list item of Markdown or the next line of a comment `/* … */` | A missing comma is a problem there | Rejected. Lists of Markdown give false errors. |
+| | Only a `*` without indentation starts a list item | Rejected. Nested lists still give false errors. |
+| | **A gap ends before it (Chosen)** | The same as for the other list items. A comma missing exactly at such a break is not reported (§4.1). |
 
 ### 4.1. Known Limits
 
-* Marks of HTML, `~~`, images and character references such as `&amp;` in a reference are not ignored, and neither is a link around a part of the name of a row. A link address with parentheses ends at the first `)`.
+* Marks of HTML, `~~`, images and character references such as `&amp;` in a reference are not ignored, and neither is a link around a part of the name of a row. A `)` or `]` without a pair ends the address of a link, also one after a backslash, between `<` and `>` or in the title of the link.
+* In a comment whose lines start with `*` a comma missing exactly at a line break is not reported, and neither is a version right after such a break, also after a comma (§3.2, item 4).
 * Italics that open before the identifier are not seen as open: in `_see ADR-01, §1_` the last `_` is an attached text.
 * A number alone after a gap is an explanation: `items 1 and (2)`.
 * `_ADR-01_` is no reference (SAD-001, §3.1, item 11), and neither the utility nor the script reports it.
@@ -215,13 +221,13 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 
 | ID | Covers | What is asserted |
 | :--- | :--- | :--- |
-| T-1 | FR-1 | Every mark of §3.1 at every boundary of a reference with all kinds of points: the result is that of the text without marks. Several marks in a row, in links with formatted text among them. `_` that opens, closes and does neither. Marks inside a token, after the last one, after each comment marker. Each text that ends a reference, before a number, a point and the word `row`. |
+| T-1 | FR-1 | Every mark of §3.1 at every boundary of a reference with all kinds of points: the result is that of the text without marks. Several marks in a row, in links with formatted text among them. `_` that opens, closes and does neither. Marks inside a token, after the last one, after each comment marker. Each text that ends a reference, before a number, a point and the word `row`. Addresses of links with pairs inside and without a closing one. Long runs of every mark and character of a gap: the time does not grow with the square of the length. |
 | T-2 | FR-1 | Every step of §3.1, item 5: names with marks around and inside, with `_` and `*` of their own, with a backslash, with a link around it, with several spaces and a line break, with each form of `§`, a longer and a shorter name; the names of §4.1. On random texts the result equals that of a listing of all ways to leave marks out, for names that start with a letter. |
-| T-3 | FR-2 | Every character of a gap alone and beside a separator, between every pair of §3.2, item 2; every example of §3.2 and of SAD-001, §3.1, item 10; near misses; after a break with and without a marker; an appendix with a number at every place of a point. |
+| T-3 | FR-2 | Every character of a gap alone and beside a separator, between every pair of §3.2, item 2; every example of §3.2 and of SAD-001, §3.1, item 10; near misses; after a break with and without a marker and before a line with `*`; an appendix with a number at every place of a point. |
 | T-4 | FR-3 | Every example of §3.3; an `edition` after every character of a gap, with marks and spaces between its parts; near misses, such as `ADR-1 value` and `ADR-1 v.x`; after a break with and without a marker. |
-| T-5 | FR-4 | The document checks itself, under the same and another path: its title and its identifier in the first table are not affected; a point and the same text in another file are. |
-| T-6 | FR-5 | In temporary repositories: an empty `living`; a document with a right and a wrong reference, one with a version, one that a change affects; one left out; an unknown document and an attached letter; code and documents that refer to one document; a file of both arrays. |
-| T-7 | FR-6 | Every item of §3.5; every kind with and without a section; nested sections; a reference to the section around a point, to the document, to another document, with a problem of form, a version among them; two files with one point each. |
+| T-5 | FR-4 | The document checks itself, under the same and another path: its title and its identifier in the first table are not affected; a point and the same text in another file are. A title with every kind of problem after its identifier, and other mentions in it and before it. |
+| T-6 | FR-5 | In temporary repositories: an empty `living`, an empty `code` and two paths in `living`; a document with a right and a wrong reference, one with a version, one that a change affects; one left out; an unknown document and an attached letter; code and documents that refer to one document; a file of both arrays. |
+| T-7 | FR-6 | Every item of §3.5; every kind with and without a section; nested sections; a reference to the section around a point, to the document, to another document, with a problem of form, a version among them; two files with one point each; two runs with the same criteria. |
 | T-8 | FR-6, FR-7 | The example of §3.6 byte for byte; the streams, the exit codes and the order with `-v`, with a file that cannot be read, without files; every error of FR-7. |
 | T-9 | NFR-1 | Invalid parameters of the exported functions that this work adds or changes. |
 
@@ -263,3 +269,5 @@ None.
 Results of 2026-12-28: `make check` passes; every function is covered to at least 80 %. In a new repository the script with a document in `living` reports a version, a missing comma, an appendix with a number and a changed row.
 
 What the checks of the milestones changed in this document: the requirements for documents and the problem No letter (§3.2, item 5); the comparison of versions next to marks was dropped (§4.1); the forms of a scope and the texts of its errors (§3.5, §3.6).
+
+What the external review changed: the address of a link with pairs inside (§3.1, item 1), the lines that start with `*` (§3.2, item 4), the title of the document (§3.4), an empty `code` (§3.7, item 1), the scope as a parameter of a run (§3.9).

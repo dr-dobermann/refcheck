@@ -74,18 +74,10 @@ func main() {
 		fatal(err)
 	}
 
-	var list *criteria.List
-
-	if args.scope != nil {
-		if list, err = rules.List(*args.scope); err != nil {
-			fatal(err)
-		}
-	}
-
 	result, err := check.Run(rules, args.files,
 		check.Options{
-			Reports: os.Stdout, Failures: log.Default(), Document: args.newPath, List: list,
-			Verbose: args.verbose,
+			Reports: os.Stdout, Failures: log.Default(), Document: args.newPath,
+			Scope: args.scope, Verbose: args.verbose,
 		})
 	if err != nil {
 		fatal(err)

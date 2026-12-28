@@ -131,7 +131,8 @@ section before it limits the list to the points inside: `§1, rows`,
 `Appendix A.2, items`. A reference to a section does not count for the points
 inside it. Points with a repeated number or name are listed too: no reference can name
 them. The list does not change the exit code. If a file could not be checked,
-there is no list.
+there is no list. A scope without a single such point, such as `§1, items` for a
+section without items, is an error with the exit code 2, and no file is checked.
 
 ## References
 
@@ -172,7 +173,7 @@ be referred to correctly.
 
 | Part | Required | Not recognised |
 | :--- | :--- | :--- |
-| Title, the first heading | `# ADR-07.02: Rules`: an identifier and a colon right after it | `# ADR-07.02 Rules`, `# ADR-07.02 - Rules`, `# Design ADR-07.02: Rules` |
+| Title, the first heading | `# ADR-07.02: Rules`: an identifier without marks or HTML before it, and a colon right after it | `# ADR-07.02 Rules`, `# ADR-07.02 - Rules`, `# Design ADR-07.02: Rules`, `# **ADR-07.02**: Rules` and `# <a name="rules"></a>ADR-07.02: Rules` (the script does not find them) |
 | Section | `## 3. Rules`, `### 3.1. Registry`, `### 3.1a. Marks`: a number, a period, a space and a name | `## 3) Rules`, `## §3 Rules`, `## 3: Rules`, `## Section 3`, `**3. Rules**` |
 | Appendix | `## Appendix A. Fields`, `### A.1. Types` | `## Appendix 1. Fields` |
 | Item | An item of a numbered list right in the section | An item of a bulleted or a nested list |

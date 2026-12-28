@@ -14,11 +14,12 @@ func unreferencedExample(t *testing.T) {
 	write(t, map[string]string{
 		"doc.md": "# ADR-01: Retries\n\n## 1. Rules\n\n| ID | Rule |\n|---|---|\n| R-1 | a |\n| R-2 | b |\n\n" +
 			"## 3. Same\n\n## 3. Same\n",
-		"t.md":   "| Case | Source |\n|---|---|\n| a | ADR-01, §1, row `R-1` |\n| b | **ADR-01**, §1 and §9 |\n",
-		"old.md": "# ADR-01: Retries\n\n## 1. Rules\n\n| ID | Rule |\n|---|---|\n| R-0 | z |\n| R-1 | a |\n",
-		"own.md": "# ADR-01: Retries\n\n## 1. Rules\n\n1. a\n2. See ADR-01, §1, item 1.\n",
-		"r1.md":  "ADR-01, §1, row R-1",
-		"r2.md":  "ADR-01, §1, row R-2",
+		"t.md":    "| Case | Source |\n|---|---|\n| a | ADR-01, §1, row `R-1` |\n| b | **ADR-01**, §1 and §9 |\n",
+		"old.md":  "# ADR-01: Retries\n\n## 1. Rules\n\n| ID | Rule |\n|---|---|\n| R-0 | z |\n| R-1 | a |\n",
+		"prev.md": "# ADR-01: Retries\n\n## 1. Rules\n\n| ID | Rule |\n|---|---|\n| R-1 | z |\n| R-2 | b |\n",
+		"own.md":  "# ADR-01: Retries\n\n## 1. Rules\n\n1. a\n2. See ADR-01, §1, item 1.\n",
+		"r1.md":   "ADR-01, §1, row R-1",
+		"r2.md":   "ADR-01, §1, row R-2",
 	})
 	require.NoError(t, os.Mkdir("dir", 0o700))
 }
@@ -45,6 +46,8 @@ func TestUnreferenced_SRD003_T8(t *testing.T) {
 		{"-new doc.md", first + second + "\n", "", 0},
 		{"-old doc.md -new doc.md r2.md", first + "\n", "", 0},
 		{"-old old.md -new doc.md", first + second + "\n", "", 0},
+		{"-old prev.md -new doc.md r1.md", "ADR-01, §1, row R-1: changed\n- | R-1 | z |\n+ | R-1 | a |\n  r1.md:1\n\n" +
+			second + "\n", "", 0},
 		{"-v -new doc.md r1.md t.md", "r1.md: nothing to report\n" + wrong + second + "\n" +
 			"Files: 2 processed, 1 with findings (1 with wrong references), 0 failed\n", "", 1},
 		{"-v -new doc.md t.md dir r1.md", wrong + "r1.md: nothing to report\n" +

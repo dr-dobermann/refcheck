@@ -45,6 +45,42 @@ func TestDocumentItself_SRD003_T5(t *testing.T) {
 	}
 }
 
+// The identifier of the title is no reference, whatever follows it.
+func TestTitle_SRD003_T5(t *testing.T) {
+	for _, c := range []struct{ before, title, want string }{
+		{"", "# ADR-1: V2 rollout", ""},
+		{"", "# ADR-1: §2 of the law", ""},
+		{"", "# ADR-1: Appendix 1", ""},
+		{"", "# ADR-1: item 3", ""},
+		{"", "# **ADR-1**: v.2", ""},
+		{"", "ADR-1: V2\nrollout\n===", ""},
+		{"See ADR-1 v.1.\n\n", "# ADR-1: V2", "new.md:1: ADR-1: a reference must not contain a version\n\n"},
+		{"", "# ADR-1: V2, see ADR-1 v.1", "new.md:1: ADR-1: a reference must not contain a version\n\n"},
+		{"ADR-2 v.1\n\n", "# ADR-1: V2 and ADR-1, §9", "new.md:3: ADR-1, §9: no such section\n\n"},
+		{"", `# ADR\-1: see ADR-1, §9`, "new.md:1: ADR-1, §9: no such section\n\n"},
+		{"", "# _ADR-1_: V2, see ADR-1, §9", "new.md:1: ADR-1, §9: no such section\n\n"},
+		{"", "# [**`ADR-1`**](a.md): V2, see ADR-1, §9", "new.md:1: ADR-1, §9: no such section\n\n"},
+		{"", "# ADR-1: V2\n\n# ADR-1: V2", "new.md:3: ADR-1: a reference must not contain a version\n\n"},
+	} {
+		text := c.before + c.title + "\n\n## 1. B\n"
+		r := rules(t, "", text)
+		write(t, "copy.md", text)
+
+		run := func(path string) string {
+			var out writer
+
+			_, err := Run(r, []string{path}, Options{Reports: &out, Failures: log.New(io.Discard, "", 0), Document: "new.md"})
+			require.NoError(t, err)
+
+			return out.text.String()
+		}
+
+		assert.Equal(t, c.want, run("new.md"), text)
+		// In another file it is a reference like any other.
+		assert.Contains(t, run("copy.md"), "copy.md:", text)
+	}
+}
+
 func TestDocumentPath_SRD003_T9(t *testing.T) {
 	_, err := Run(rules(t, "", doc), nil, Options{Reports: io.Discard, Failures: log.Default(), Document: "absent.md"})
 	assert.ErrorContains(t, err, "Run: document: stat absent.md: ")

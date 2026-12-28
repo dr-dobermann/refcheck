@@ -12,17 +12,18 @@ import (
 	"slices"
 
 	"github.com/dr-dobermann/refcheck/internal/criteria"
+	"github.com/dr-dobermann/refcheck/internal/design"
 )
 
-// Options tell where the results go.
+// Options tell what to do besides the check and where the results go.
 type Options struct {
 	// Reports gets the report of every file in one write.
 	Reports io.Writer
 	// Failures gets the reason for every file that could not be checked.
 	Failures *log.Logger
-	// List gets the references of every file and is printed after the last one, or
-	// is nil.
-	List *criteria.List
+	// Scope has the points of the new version to list after the last file if they
+	// have no reference, or is nil.
+	Scope *design.Scope
 	// Document is the path of the new version of the document, or empty if there
 	// is none. If it is also one of the files, its name there is no reference.
 	Document string
@@ -45,8 +46,8 @@ func (r Result) String() string {
 }
 
 // Run checks every file on its own. A file that cannot be checked does not stop
-// the others. The error tells that a parameter is invalid, and then nothing is
-// checked, or that the reports cannot be written to the end.
+// the others. The error tells that a parameter is invalid or the scope is empty,
+// and then nothing is checked, or that the reports cannot be written to the end.
 func Run(rules *criteria.Criteria, files []string, options Options) (Result, error) {
 	if rules == nil {
 		return Result{}, errors.New("Run: nil criteria")
@@ -73,10 +74,19 @@ func Run(rules *criteria.Criteria, files []string, options Options) (Result, err
 		}
 	}
 
+	var list *criteria.List
+
+	if options.Scope != nil {
+		var err error
+		if list, err = rules.List(*options.Scope); err != nil {
+			return Result{}, err
+		}
+	}
+
 	var result Result
 
 	for _, path := range files {
-		found, err := checkFile(rules, path, document, options)
+		found, err := checkFile(rules, path, document, list, options)
 		if err != nil {
 			return Result{}, err
 		}
@@ -84,13 +94,13 @@ func Run(rules *criteria.Criteria, files []string, options Options) (Result, err
 		result.add(found)
 	}
 
-	return result, finish(result, options)
+	return result, finish(result, list, options)
 }
 
 // finish prints the points without a reference. If a file could not be checked,
 // it may refer to any of them, so there is no list.
-func finish(result Result, options Options) error {
-	if options.List == nil {
+func finish(result Result, list *criteria.List, options Options) error {
+	if list == nil {
 		return nil
 	}
 
@@ -101,7 +111,7 @@ func finish(result Result, options Options) error {
 		return nil
 	}
 
-	_, err := io.WriteString(options.Reports, options.List.String())
+	_, err := io.WriteString(options.Reports, list.String())
 
 	return err
 }
@@ -116,8 +126,10 @@ func (r *Result) add(other Result) {
 
 // checkFile checks one file and prints its report. The error tells that the
 // report cannot be written.
-func checkFile(rules *criteria.Criteria, path string, document os.FileInfo, options Options) (Result, error) {
-	found, err := inspect(rules, path, document, options.List)
+func checkFile(
+	rules *criteria.Criteria, path string, document os.FileInfo, list *criteria.List, options Options,
+) (Result, error) {
+	found, err := inspect(rules, path, document, list)
 	if err != nil {
 		options.Failures.Println(err)
 
@@ -143,14 +155,16 @@ func inspect(rules *criteria.Criteria, path string, document os.FileInfo, list *
 		return report{}, err
 	}
 
-	refs, err := rules.References(content)
+	own := os.SameFile(info, document)
+
+	refs, err := rules.References(content, own)
 	if err != nil {
 		return report{}, fmt.Errorf("%s: %w", path, err)
 	}
 
 	list.Add(refs)
 
-	found := report{path: path, own: os.SameFile(info, document)}
+	found := report{path: path, own: own}
 
 	err = errors.Join(
 		found.addProblems(rules, refs),

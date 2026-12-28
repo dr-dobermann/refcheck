@@ -317,3 +317,23 @@ func TestIDOfNilDocument_SRD001_T9(t *testing.T) {
 
 	assert.Empty(t, doc.ID())
 }
+
+func TestTitleLine_SRD003_T5(t *testing.T) {
+	for text, want := range map[string]int{
+		"# ADR-1: A":                   1,
+		"\n\n# ADR-1: A\n\n# ADR-1: B": 3,
+		"a\n\nb\r\n\r\n#   ADR-1: A":   5,
+		"a\n\nADR-1: A\nB\n===":        3,
+		"a\n\n# [**`ADR-1`**](a): A":   3,
+		"# _ADR-1_: A":                 0,
+		"# ADR\\-1: A":                 0,
+		"# <a name=\"b\"></a>ADR-1: A": 0,
+	} {
+		doc, err := Parse([]byte(text), forms)
+		require.NoError(t, err)
+		assert.Equal(t, want, doc.TitleLine(), text)
+	}
+
+	var doc *Document
+	assert.Zero(t, doc.TitleLine())
+}

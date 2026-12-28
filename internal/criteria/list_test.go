@@ -27,7 +27,7 @@ func unreferenced(t *testing.T, text string, files ...string) string {
 	require.NoError(t, err)
 
 	for _, file := range files {
-		refs, err := c.References([]byte(file))
+		refs, err := c.References([]byte(file), false)
 		require.NoError(t, err)
 		list.Add(refs)
 	}
@@ -62,6 +62,8 @@ func TestUnreferenced_SRD003_T7(t *testing.T) {
 	}
 
 	assert.Empty(t, unreferenced(t, "§1, items", "ADR-1, §1, item 2", "ADR-1, §1, item 1"))
+	assert.NotContains(t, unreferenced(t, "sections", "ADR-1, §1"), "ADR-1, §1: ")
+	assert.Contains(t, unreferenced(t, "sections", "ADR-1, §1, item 1"), "ADR-1, §1: no reference\n")
 	assert.Equal(t, `ADR-1, §2, row Gate: no reference
 ADR-1, §2, row Twice: the place is ambiguous, refer to the section
 ADR-1, §3: the place is ambiguous, refer to the document

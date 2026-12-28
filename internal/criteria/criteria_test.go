@@ -89,7 +89,7 @@ func messages(t *testing.T, code, before, after string) []string {
 
 	c := read(t, before, after)
 
-	refs, err := c.References([]byte(code))
+	refs, err := c.References([]byte(code), false)
 	require.NoError(t, err)
 
 	found := []string{}
@@ -306,8 +306,32 @@ func TestInvalidParameters_SRD001_T9(t *testing.T) {
 	_, err = c.Problem(reference.Reference{ID: "ADR-1"})
 	assert.EqualError(t, err, "Criteria.Problem: nil criteria")
 
-	_, err = c.References(nil)
+	_, err = c.References(nil, false)
 	assert.EqualError(t, err, "Criteria.References: nil criteria")
 	assert.Nil(t, c.Changes())
 	assert.Nil(t, c.RowNames("ADR-1", "1"))
+}
+
+// In the new version itself the identifier of the title is no reference.
+func TestTitle_SRD003_T5(t *testing.T) {
+	const text = "See ADR-1.\n\nADR-2: x\n\n# ADR-1: V2 of ADR-1\n"
+
+	c := read(t, "", text)
+
+	for own, want := range map[bool][]int{true: {1, 3, 5}, false: {1, 3, 5, 5}} {
+		refs, err := c.References([]byte(text), own)
+		require.NoError(t, err)
+
+		lines := make([]int, 0, len(refs))
+		for _, ref := range refs {
+			lines = append(lines, ref.Line)
+		}
+
+		assert.Equal(t, want, lines)
+	}
+
+	// The text has changed since the document was read.
+	refs, err := c.References([]byte("ADR-1"), true)
+	require.NoError(t, err)
+	assert.Len(t, refs, 1)
 }

@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -79,6 +80,58 @@ func TestItalics_SRD003_T1(t *testing.T) {
 				src := before + "_" + strings.Join(parts[i:j], "") + "_" + strings.Join(parts[j:], "")
 				assert.Equal(t, want, find(t, src), src)
 			}
+		}
+	}
+}
+
+// The address of a link may have parentheses.
+func TestAddress_SRD003_T1(t *testing.T) {
+	deep := strings.Repeat("(", 40) + strings.Repeat(")", 40)
+
+	checkAll(t, map[string][]string{
+		"ADR-1, §9": {
+			"[ADR-1](docs/rules(v2).md), §9", "[ADR-1](a(b(c)d)(e)), §9", "[ADR-1](()), §9", "[ADR-1](), §9", "[ADR-1][x], §9",
+			// Without a pair the address ends at the first closing one.
+			"[ADR-1](a(b.md), §9", "[ADR-1](a(b(c.md), §9 (x)",
+		},
+		"ADR-1, §4, row Gate | ADR-1, §9": {"ADR-1, §4, row [Gate](a(b).md), §9"},
+		"ADR-1":                           {"[ADR-1](a(b\n).md), §9", "[ADR-1](x) y), §9", "[ADR-1](" + deep + "), §9"},
+	})
+}
+
+// The time does not grow with the square of the length: a text that is 8 times
+// longer would take 64 times longer.
+func TestLongRuns_SRD003_T1(t *testing.T) {
+	const (
+		length   = 500
+		times    = 8
+		limit    = 24
+		attempts = 10
+	)
+
+	measure := func(before, run string, length int) time.Duration {
+		src := before + strings.Repeat(run, length/len(run)) + "§"
+		start := time.Now()
+
+		find(t, src)
+
+		return time.Since(start)
+	}
+
+	for _, run := range []string{
+		"`", "*", "[", "]", "_", "(", ")", "/", ",", ";", ":", "-", "–", " ", "\n", "\\",
+		"`_", "_*", "[_", "_ ", "](", "](_", "][", "*/", "and ", "\n* ", "\n// ",
+	} {
+		for _, before := range []string{"ADR-1", "ADR-1, §1", "ADR-1, §1, item 1", "ADR-1, §4, row Gate", "ADR-1, §4, row "} {
+			linear := false
+
+			// Another program can slow down one attempt.
+			for i := 0; i < attempts && !linear; i++ {
+				short := measure(before, run, length)
+				linear = measure(before, run, length*times) < limit*short
+			}
+
+			assert.True(t, linear, "%s and a run of %q", before, run)
 		}
 	}
 }
@@ -176,6 +229,18 @@ func TestRowMarks_SRD003_T2(t *testing.T) {
 		refs, err := Find([]byte("ADR-1, §1, row "+text), forms, func(string, string) []string { return names })
 		require.NoError(t, err)
 
+		require.Len(t, refs, 1, text)
+		assert.Equal(t, want, refs[0].Place.Row, text)
+	}
+}
+
+// The end of a comment at the start of a line is no part of a name.
+func TestRowCommentEnd_SRD003_T2(t *testing.T) {
+	for text, want := range map[string]string{
+		"a\n * / b": "a / b", "a\n */ b": "a", "a\n **/ b": "a", "a\n***/ b": "a",
+	} {
+		refs, err := Find([]byte("ADR-1, §1, row "+text), forms, func(string, string) []string { return []string{"a", "a / b"} })
+		require.NoError(t, err)
 		require.Len(t, refs, 1, text)
 		assert.Equal(t, want, refs[0].Place.Row, text)
 	}
@@ -301,6 +366,25 @@ func TestAppendixNumber_SRD003_T3(t *testing.T) {
 		"ADR-1 [missing comma]": {"ADR-1 Appendix 1", "ADR-1 (Appendix 1)", "ADR-1: Appendix 1"},
 		"ADR-1, §2 [slash]":     {"ADR-1, §2/Appendix 1"},
 		"ADR-1":                 {"ADR-1, Appendix", "ADR-1, Appendix x1", "ADR-1, Appendix1", "ADR-1, Appendix\n1", "ADR-1, appendix 1", "ADR-1, Appendix -1"},
+	})
+}
+
+// A "*" at the start of a line can start a list item of Markdown, so a break
+// before it ends a gap. A separator goes over it.
+func TestStarLine_SRD003_T3(t *testing.T) {
+	checkAll(t, map[string][]string{
+		"ADR-1": {
+			"* See ADR-1\n* §2 describes", "ADR-1\n  * §2", "ADR-1\r\n* §2", "ADR-1:\n* §2", "ADR-1\n* v2 of it", "ADR-1\n* Appendix 1",
+			"see ADR-1\n**§2** describes", "ADR-1\n*§2*",
+		},
+		"ADR-1, §1":                     {"* ADR-1, §1\n* §2", "ADR-1, §1 (\n * §2)", "ADR-1, §1\n\t* item 1", "ADR-1, §1\n* row x"},
+		"ADR-1, §1, item 1":             {"* ADR-1, §1, item 1\n* §2"},
+		"ADR-1, §4, row Gate":           {"* ADR-1, §4, row Gate\n* §2"},
+		"ADR-1, §1 | ADR-1, §2":         {"/* ADR-1, §1,\n * §2 */", "/* ADR-1, §1 and\n * §2 */", "/* ADR-1, §1\n * and §2 */"},
+		"ADR-1, §1 [no section]":        {"/* ADR-1, §1;\n * item 1 */"},
+		"ADR-1 [missing comma]":         {"/* ADR-1 §2\n * x */", "// ADR-1\n// §2", "// ADR-1\n// *§2*", "/// ADR-1\n/// §2", "# ADR-1\n# §2"},
+		"ADR-1, §1, item 1 [item list]": {"/* ADR-1, §1, item 1,\n * 2 */"},
+		"ADR-1 [version]":               {"// ADR-1\n// v.2"},
 	})
 }
 

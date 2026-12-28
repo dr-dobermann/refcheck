@@ -71,6 +71,32 @@ func TestLiving_SRD003_T6(t *testing.T) {
 	r.passes(1, changed+"  a.go:1\n\n"+four)
 }
 
+// Every pathspec of the array counts.
+func TestLivingPathspecs_SRD003_T6(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.write("docs/design/one.md", one, "docs/design/a.md", "ADR-1, §8\n", "docs/design/b.md", "ADR-1, §9\n")
+	r.commit()
+	r.set(noLiving, "living=(docs/design/a.md docs/design/b.md)")
+	r.passes(1, "docs/design/a.md:1: ADR-1, §8: no such section\n\ndocs/design/b.md:1: ADR-1, §9: no such section\n\n")
+}
+
+// For git an empty list means every file. Here it means none.
+func TestEmptyCode_SRD003_T6(t *testing.T) {
+	t.Parallel()
+
+	const code = `code=(. ":!$docs" ':!*.md' ':!*_test.go')`
+
+	r := newRepo(t)
+	r.write("docs/design/one.md", one, "archive.md", "ADR-1, §9 ADR-7 ADR-1x\n", "docs/design/a.md", "ADR-1, §8\n")
+	r.commit()
+	r.set(code, "code=()")
+	r.passes(0, "")
+	r.set(code, "code=()", noLiving, "living=(docs/design/a.md)")
+	r.passes(1, "docs/design/a.md:1: ADR-1, §8: no such section\n\n")
+}
+
 // A changed document does not report its own title.
 func TestLivingItself_SRD003_T6(t *testing.T) {
 	t.Parallel()
