@@ -69,7 +69,9 @@ func main() {
 	}
 
 	result, err := check.Run(rules, args.files,
-		check.Options{Reports: os.Stdout, Failures: log.Default(), Verbose: args.verbose})
+		check.Options{
+			Reports: os.Stdout, Failures: log.Default(), Document: args.newPath, Verbose: args.verbose,
+		})
 	if err != nil {
 		fatal(err)
 	}

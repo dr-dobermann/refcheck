@@ -3,6 +3,7 @@
 package check
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,9 @@ type Options struct {
 	Reports io.Writer
 	// Failures gets the reason for every file that could not be checked.
 	Failures *log.Logger
+	// Document is the path of the new version of the document, or empty if there
+	// is none. If it is also one of the files, its name there is no reference.
+	Document string
 	// Verbose also reports the files without findings.
 	Verbose bool
 }
@@ -57,10 +61,19 @@ func Run(rules *criteria.Criteria, files []string, options Options) (Result, err
 		return Result{}, fmt.Errorf("Run: empty path of file %d", i+1)
 	}
 
+	var document os.FileInfo
+
+	if options.Document != "" {
+		var err error
+		if document, err = os.Stat(options.Document); err != nil {
+			return Result{}, fmt.Errorf("Run: document: %w", err)
+		}
+	}
+
 	var result Result
 
 	for _, path := range files {
-		found, err := checkFile(rules, path, options)
+		found, err := checkFile(rules, path, document, options)
 		if err != nil {
 			return Result{}, err
 		}
@@ -81,8 +94,8 @@ func (r *Result) add(other Result) {
 
 // checkFile checks one file and prints its report. The error tells that the
 // report cannot be written.
-func checkFile(rules *criteria.Criteria, path string, options Options) (Result, error) {
-	found, err := inspect(rules, path)
+func checkFile(rules *criteria.Criteria, path string, document os.FileInfo, options Options) (Result, error) {
+	found, err := inspect(rules, path, document)
 	if err != nil {
 		options.Failures.Println(err)
 
@@ -98,10 +111,13 @@ func checkFile(rules *criteria.Criteria, path string, options Options) (Result, 
 	return found.result(), err
 }
 
-// inspect reads one file and compares its references with the criteria.
-func inspect(rules *criteria.Criteria, path string) (report, error) {
-	content, err := os.ReadFile(path) //nolint:gosec // The user names the file.
-	if err != nil {
+// inspect reads one file and compares its references with the criteria. The
+// document is nil if there is no new version.
+func inspect(rules *criteria.Criteria, path string, document os.FileInfo) (report, error) {
+	content, readErr := os.ReadFile(path) //nolint:gosec // The user names the file.
+	info, statErr := os.Stat(path)
+
+	if err := cmp.Or(readErr, statErr); err != nil {
 		return report{}, err
 	}
 
@@ -110,7 +126,7 @@ func inspect(rules *criteria.Criteria, path string) (report, error) {
 		return report{}, fmt.Errorf("%s: %w", path, err)
 	}
 
-	found := report{path: path}
+	found := report{path: path, own: os.SameFile(info, document)}
 
 	err = errors.Join(
 		found.addProblems(rules, refs),

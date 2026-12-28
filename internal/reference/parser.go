@@ -72,19 +72,11 @@ func (p *parser) fail(problem Problem, place *design.Place) {
 	}
 }
 
-// version reports a version right after the identifier.
+// version reports a version after the identifier, whatever joins them (SRD-003,
+// §3.3). After a break without a marker the text may be code.
 func (p *parser) version() bool {
-	next, _ := p.at.token(",")
-	next, _ = next.spaces()
-	next, _ = next.literal("(")
-
-	next, ok := next.token("v")
-	if !ok {
-		return false
-	}
-
-	next, _ = next.literal(".")
-	if _, ok = next.digits(); !ok || next.bare {
+	next := p.at.gap()
+	if next.bare || !next.atEdition() {
 		return false
 	}
 

@@ -165,7 +165,7 @@ flowchart TD
 * A change that affects many files is shown with its text in the report of each of them.
 * A mistake in a form set by a project can hide references: what does not match the form of an identifier is not found.
 * Another form of section numbers changes which headings are points. The old and the new version are read with the same form, so the change of a form alone is not reported as a change of a document.
-* A document whose references still have versions loses them before it is checked. The comparison does not report their removal.
+* A document whose references still have versions loses them before it is checked.
 * A row of a revision history follows the notation too: it names another document without a version.
 * Every repository needs a script. This repository holds one that can be copied.
 

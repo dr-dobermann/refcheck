@@ -259,7 +259,9 @@ func TestChanges_SRD001_T3(t *testing.T) {
 		for text, want := range affected {
 			refs, err := reference.Find([]byte(text), forms, func(string, string) []string { return nil })
 			require.NoError(t, err)
-			assert.Equal(t, want[i], change.Affects(refs[0]), "%s: %s", change.Point, text)
+			assert.Equal(t, want[i], change.Affects(refs[0], false), "%s: %s", change.Point, text)
+			// In the document itself its name is affected by nothing (SRD-003, §3.4).
+			assert.Equal(t, want[i] && text != "ADR-1", change.Affects(refs[0], true), "%s: %s", change.Point, text)
 		}
 
 		assert.Equal(t, texts[i], Change{Point: change.Point, Old: change.Old, New: change.New, Removed: change.Removed})

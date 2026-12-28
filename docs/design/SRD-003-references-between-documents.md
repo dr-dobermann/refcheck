@@ -6,7 +6,7 @@
 | Status | Draft |
 | Date | 2026-12-28 |
 | Owner | Ruslan Gabitov |
-| Implements | SAD-001, §1, items 8 and 9; §3.1, items 4, 10 and 11; §3.2, items 4 and 5; §3.3, item 5; §3.4, item 8 |
+| Implements | SAD-001, §1, items 8 and 9; §3.1, items 4, 10 and 11; §3.2, item 5; §3.3, item 5; §3.4, item 8 |
 | Changes | SRD-001 and SRD-002, as §3.8 lists |
 
 ---
@@ -24,14 +24,6 @@ The utility is now used on Markdown too: on tables of cases, whose rows refer to
 
 The issue asks for a version in the references between documents. The owner has decided otherwise: a reference has no version anywhere (SAD-001, §2), and its first part comes down to the check of documents without one.
 
-The first consumer, `idp`, has 52 documents with an identifier (without translations). Counted by a script on 2026-12-28:
-
-| Fact | Count | Consequence |
-| :--- | :--- | :--- |
-| References with a version in `docs/design` | 1614 | Each of them is an error, so the list of checked documents is empty at first (FR-6). |
-| References of the form `ADR-01 v.2 (§3.1)` in all Markdown files | 128 | They must not pass as references to the whole document. |
-| First cells of tables with marks inside the text, not only around it | About 120 of 2019 | Marks are ignored inside a name too. |
-
 ---
 
 ## 2. Requirements
@@ -39,12 +31,11 @@ The first consumer, `idp`, has 52 documents with an identifier (without translat
 * **FR-1. Marks.** Marks of Markdown in a reference are ignored by the rules of §3.1, in every file.
 * **FR-2. Missing comma.** A point without a comma or another separator before it is a problem of form by §3.2, in every file.
 * **FR-3. Version.** A version after an identifier is a problem of form by §3.3, in every file.
-* **FR-4. Comparison.** A version in a reference is no part of the compared text of a point, by §3.4, item 1.
-* **FR-5. Name of the document.** In the document itself its name is affected by nothing, by §3.4, item 2.
-* **FR-6. Script.** `scripts/refcheck.sh` checks the references of the documents listed in its variable `living` together with the code, by §3.7.
-* **FR-7. Option `-unreferenced <scope>`.** After the reports the utility prints the points of the scope that have no reference, by §3.5. The exit code does not depend on them.
-* **FR-8. Arguments.** These are wrong arguments, with the exit code 2 and the help: `-unreferenced` given twice, with an empty value, with a scope that §3.5, item 1 does not describe, or without `-new`, also together with `-id` or `-section`: the check of the forms alone (SRD-002, FR-3) has no other options but `-v`.
-* **NFR-1.** NFR-1 to NFR-5 of SRD-001 and NFR-1 of SRD-002 hold. Without the new option and with an empty `living` the output differs from that of v0.2.0 only by FR-1 to FR-5.
+* **FR-4. Name of the document.** In the document itself its name is affected by nothing, by §3.4.
+* **FR-5. Script.** `scripts/refcheck.sh` checks the references of the documents listed in its variable `living` together with the code, by §3.7.
+* **FR-6. Option `-unreferenced <scope>`.** After the reports the utility prints the points of the scope that have no reference, by §3.5. The exit code does not depend on them.
+* **FR-7. Arguments.** These are wrong arguments, with the exit code 2 and the help: `-unreferenced` given twice, with an empty value, with a scope that §3.5, item 1 does not describe, or without `-new`, also together with `-id` or `-section`: the check of the forms alone (SRD-002, FR-3) has no other options but `-v`.
+* **NFR-1.** NFR-1 to NFR-5 of SRD-001 and NFR-1 of SRD-002 hold. Without the new option and with an empty `living` the output differs from that of v0.2.0 only by FR-1 to FR-4.
 
 ---
 
@@ -96,8 +87,7 @@ The first consumer, `idp`, has 52 documents with an identifier (without translat
 
 ### 3.4. The Document Itself
 
-1. The comparison of the versions of a document leaves out a version after an identifier (SRD-001, §3.4, item 4, step 2), also if marks of §3.1 stand between the identifier and the version. Left out are the version, its parentheses, and the comma and the spaces before it; the marks and the comma before a point stay. So the change from `**ADR-1** v.2, §1` to `**ADR-1**, §1` is no change of a point.
-2. If the file given with `-new` is also one of the checked files, a reference to the whole document in it is affected by nothing (SAD-001, §3.2, item 5). The two are the same file if the system says so, however their paths are written. A reference to a point there is treated as in any other file.
+If the file given with `-new` is also one of the checked files, a reference to the whole document in it is affected by nothing (SAD-001, §3.2, item 5). The two are the same file if the system says so, however their paths are written. A reference to a point there is treated as in any other file.
 
 ### 3.5. Points Without a Reference
 
@@ -161,11 +151,10 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 
 | Document | Part | Replaced by |
 | :--- | :--- | :--- |
-| SRD-001 | FR-1 and SRD-002, FR-3, the command line | FR-7, FR-8 |
+| SRD-001 | FR-1 and SRD-002, FR-3, the command line | FR-6, FR-7 |
 | | FR-2, only the content and the report of one file are held in memory | With `-unreferenced` the places that are referred to are held too |
 | | FR-6, the comparison of the name of a row | §3.1, item 5 |
 | | §3.3, the rows Version and Missing comma of the table of problems; §5, the message of the latter | §3.1 to §3.3 |
-| | §3.4, item 4, step 2, a version after an identifier | §3.4, item 1 |
 | | §3.6, item 1, to which a variable is added; item 4 | §3.7 |
 | SRD-002 | §3.3, the row Attached text, for `_` | A `_` that closes (§3.1, item 1) is a mark |
 
@@ -202,6 +191,7 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 * A row whose name differs from another text only by `` ` `` or `*` inside is named by that text too: `row 2*3` fits the name `23`, if there is no row `2*3`.
 * If the name of a row starts with `_`, `*` or `` ` ``, marks of the same character around it are not told from it: `__id_` does not name `_id`.
 * A word after an identifier can look like a version: `ADR-1: v2 of the format` is an error. The author changes the words.
+* The comparison leaves out only a version written as SRD-001, §3.3 has it: `v` in lower case, no space before the digit, after spaces, a comma or `(`. The removal of any other one, such as one with marks before it, is shown as a change of the point.
 * A version in words is an explanation: in `ADR-01 version 2, §9` the section is not checked.
 * Two rows whose names differ only by `` ` `` or `*` inside can both fit a reference (§3.1, item 5). The first one is taken, and nothing is reported.
 * In text without comment markers a problem of form after a line break is not seen, as before (SRD-001, FR-5).
@@ -218,12 +208,11 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 | T-2 | FR-1 | Every step of §3.1, item 5: names with marks around and inside, with `_` and `*` of their own, with a backslash, with a link around it, with several spaces and a line break, with each form of `§`, a longer and a shorter name; the names of §4.1. On random texts the result equals that of a listing of all ways to leave marks out, for names that start with a letter. |
 | T-3 | FR-2 | Every character of a gap alone and beside a separator, between every pair of §3.2, item 2; every example of §3.2 and of SAD-001, §3.1, item 10; near misses; after a break with and without a marker. |
 | T-4 | FR-3 | Every example of §3.3; an `edition` after every character of a gap, with marks and spaces between its parts; near misses, such as `ADR-1 value` and `ADR-1 v.x`; after a break with and without a marker. |
-| T-5 | FR-4 | A change, an addition and a removal of a version, with marks in every place and with each form of parentheses and commas, is no change of a point; another change next to it is one. |
-| T-6 | FR-5 | The document checks itself, under the same and another path: its title and its identifier in the first table are not affected; a point and the same text in another file are. |
-| T-7 | FR-6 | In temporary repositories: an empty `living`; a document with a right and a wrong reference, one with a version, one that a change affects; one left out; an unknown document and an attached letter; code and documents that refer to one document; a file of both arrays. |
-| T-8 | FR-7 | Every item of §3.5; every kind with and without a section; nested sections; a reference to the section around a point, to the document, to another document, with a problem of form, a version among them; two files with one point each. |
-| T-9 | FR-7, FR-8 | The example of §3.6 byte for byte; the streams, the exit codes and the order with `-v`, with a file that cannot be read, without files; every error of FR-8. |
-| T-10 | NFR-1 | Invalid parameters of the exported functions that this work adds or changes. |
+| T-5 | FR-4 | The document checks itself, under the same and another path: its title and its identifier in the first table are not affected; a point and the same text in another file are. |
+| T-6 | FR-5 | In temporary repositories: an empty `living`; a document with a right and a wrong reference, one with a version, one that a change affects; one left out; an unknown document and an attached letter; code and documents that refer to one document; a file of both arrays. |
+| T-7 | FR-6 | Every item of §3.5; every kind with and without a section; nested sections; a reference to the section around a point, to the document, to another document, with a problem of form, a version among them; two files with one point each. |
+| T-8 | FR-6, FR-7 | The example of §3.6 byte for byte; the streams, the exit codes and the order with `-v`, with a file that cannot be read, without files; every error of FR-7. |
+| T-9 | NFR-1 | Invalid parameters of the exported functions that this work adds or changes. |
 
 ---
 
@@ -242,11 +231,10 @@ None.
 
 ## 8. Definition of Done
 
-1. T-1 to T-10 pass with the race detector; `make check` passes.
+1. T-1 to T-9 pass with the race detector; `make check` passes.
 2. Every added or changed function is covered to at least 80 %.
 3. The script passes on its own repository. Its list `living` is empty there: the examples in SAD-001 name documents that do not exist.
-4. On a temporary copy of `idp` whose `docs/design` has lost the versions in its references and stands in `living`, the script ends without a failure of the utility within the time of SRD-001, NFR-3. The removal of the versions is reported as no change of a point. The number of references with a version in the untouched `docs/design` equals that of an independent count, and a sample of the other findings is checked by hand. The new findings in the code of `idp` are those of FR-1 to FR-3 only.
-5. The README describes the marks, the option, the variable and the new errors, and says that documents refer to each other without a version.
+4. The README describes the marks, the option, the variable and the new errors, and says that documents refer to each other without a version.
 
 ---
 

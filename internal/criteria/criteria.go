@@ -140,14 +140,16 @@ func (c *Criteria) Changes() []Change {
 }
 
 // Affects tells whether the reference has to be checked after the change. A
-// reference with a problem of form is not affected by anything.
-func (c Change) Affects(ref reference.Reference) bool {
+// reference with a problem of form is not affected by anything, and neither is
+// the name of the document in its own text (SRD-003, §3.4): own tells that
+// the reference stands in the new version itself.
+func (c Change) Affects(ref reference.Reference, own bool) bool {
 	if ref.ID != c.id || ref.Problem != reference.None {
 		return false
 	}
 
 	if ref.Place == nil || c.point == nil {
-		return ref.Place == nil && c.point == nil
+		return ref.Place == nil && c.point == nil && !own
 	}
 
 	return c.point.Affects(*ref.Place)

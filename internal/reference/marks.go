@@ -110,6 +110,22 @@ func (c cursor) part() (split, ok bool) {
 	return number.pos > c.pos+len("."), ok
 }
 
+// atEdition tells whether a version starts at the cursor: "v.2", "V2" or "v. 2".
+func (c cursor) atEdition() bool {
+	next, ok := c.literal("v")
+	if !ok {
+		if next, ok = c.literal("V"); !ok {
+			return false
+		}
+	}
+
+	next, _ = next.token(".")
+	next, _ = next.loose()
+	_, ok = next.digits()
+
+	return ok
+}
+
 // token reads exactly the given text after any marks.
 func (c cursor) token(s string) (cursor, bool) {
 	next, ok := c.marks().literal(s)

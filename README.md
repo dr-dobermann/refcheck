@@ -39,7 +39,7 @@ The old version of a document is the one of the common ancestor with the main
 branch, the new one is in the working copy, committed or not. In CI fetch the
 whole history (`fetch-depth: 0` for `actions/checkout`).
 
-Adapt the variables at the start of the script. The last three are
+Adapt the variables at the start of the script. The last four are
 [pathspecs](https://git-scm.com/docs/gitglossary#Documentation/gitglossary.txt-pathspec)
 of git:
 
@@ -50,6 +50,11 @@ of git:
 | `docs` | `docs/design` | The directory with the documents |
 | `not_docs` | `:!docs/design/ru` | Files in it that are no documents, such as translations |
 | `code` | everything except `docs` and Markdown | Files that are searched for references |
+| `living` | nothing | Documents whose references are checked together with the code |
+
+Put the documents that are still edited into `living`, for example
+`living=("$docs/ADR-*.md")`, and leave out those that are written for one change,
+such as an SRD. A changed document does not report its own title.
 
 In this repository `code` also leaves out `*_test.go`: they are full of invented
 identifiers. Remove this exclusion if your tests refer to real documents.
@@ -121,7 +126,9 @@ A file that cannot be read is named on stderr and does not stop the others.
 | `ADR-07.02, §3.2, row Gate G0` | A row of a table, by the text of its first cell |
 | `ADR-07.02, §3.1, item 4; §3.3 and §5` | Several points of one document |
 
-* A reference has no version: the code follows the document as it is now.
+* A reference has no version, in code and between documents alike: it follows
+  the document as it is now. `ADR-07.02 v.3`, `ADR-07.02 (v3)` and
+  `ADR-07.02: V. 3` are errors.
 * A range such as `§3.1-3.4` is not allowed: name every point.
 * Only a comma, `;` or `and` joins a point to the text before it. A space alone,
   a parenthesis, a colon, a dash or a slash is an error: `ADR-07.02 §3.1`,
@@ -148,8 +155,10 @@ A part of a section number may end with one letter `a`–`z`: `### 2.13b`,
 `#### 2.13b.1e`. `§2.13` and `§2.13b` are two different sections.
 
 The exact rules and the known limits are in
-[SRD-001](docs/design/SRD-001-documents-and-references.md) and
-[SRD-002](docs/design/SRD-002-forms-of-numbers.md), which adds letters and forms.
+[SRD-001](docs/design/SRD-001-documents-and-references.md),
+[SRD-002](docs/design/SRD-002-forms-of-numbers.md), which adds letters and forms,
+and [SRD-003](docs/design/SRD-003-references-between-documents.md), which adds
+marks of Markdown and references between documents.
 
 ### Forms of numbers
 
