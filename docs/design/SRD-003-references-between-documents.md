@@ -213,7 +213,8 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 * In text without comment markers a problem of form after a line break is not seen, as before (SRD-001, FR-5).
 * The words after a point can look like another one: `ADR-1, §2 row order` and `§2: row order` are a missing comma. The author adds a comma or changes the words.
 * A version in a revision history is an error like any other (SAD-001, §4).
-* The address of a link is skipped only inside a reference, that is before one more part of it. Anywhere else it is text like any other, and an identifier in it is a mention: `[rules](ADR-01(v2).md)` and `[ADR-01](ADR-01(v2).md)` report a version. After a problem of form it is read again too: in `[ADR-01](ADR-01.md) v.1` it is one more mention of the document, in the same line.
+* The address of a link is skipped only inside a reference, that is before one more part of it. Anywhere else it is text like any other, and an identifier in it is a mention: `[rules](ADR-01(v2).md)` and `[ADR-01](ADR-01(v2).md)` report a version. After a problem of form it is read again too: in `[ADR-01](ADR-01.md) v.1` it is one more mention of the document, in the same line. The script looks for identifiers in every address: in `[ADR-01](ADR-99(v2).md), §1` it reports an unknown `ADR-99`.
+* If the form of a project lets an identifier start with a mark of Markdown or with `#`, its title may be refused or report a version in itself. README asks for a letter or a digit there.
 
 ---
 
@@ -266,9 +267,10 @@ None.
 | `b55d6d3` | feat: state the requirements for documents |
 | `a774143` | feat: list the points without a reference |
 | `71c4018` | fix: close the findings of the external review |
+| `e59596a` | fix: accept a title whose identifier starts with a mark |
 
 Results of 2026-12-28: `make check` passes; every function is covered to at least 80 %. In a new repository the script with a document in `living` reports a version, a missing comma, an appendix with a number and a changed row.
 
 What the checks of the milestones changed in this document: the requirements for documents and the problem No letter (§3.2, item 5); the comparison of versions next to marks was dropped (§4.1); the forms of a scope and the texts of its errors (§3.5, §3.6).
 
-What the external review changed: the address of a link with pairs inside (§3.1, item 1), the lines that start with `*` (§3.2, item 4), the title of the document (§3.4), an empty `code` (§3.7, item 1), the scope as a parameter of a run (§3.9), an identifier in the address of a link (§4.1).
+What the external review changed: the address of a link with pairs inside (§3.1, item 1), the lines that start with `*` (§3.2, item 4), the title of the document (§3.4), an empty `code` (§3.7, item 1), the scope as a parameter of a run (§3.9), an identifier in the address of a link and one that starts with a mark (§4.1).

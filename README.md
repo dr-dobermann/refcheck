@@ -9,7 +9,7 @@ Code often says why it is written so: `// ADR-07.02, §3.1, item 4`. The documen
 changes, the code does not, and nobody notices.
 
 `refcheck` finds the references to a design document (SAD or ADR) in any text
-file: code, configuration, data. It reports
+file: code, configuration, data, other documents. It reports
 
 * wrong references: to a section, an item or a row that does not exist;
 * every changed or removed point of the document, its old and new text, and the
@@ -212,6 +212,9 @@ It describes the whole text, without `^`, `$` and spaces, in the syntax that Go
 and PCRE share; write a digit as `[0-9]`. A form that is invalid or fits an empty
 text is refused with the exit code 2. `refcheck -id <form> -section <form>` without
 a document checks only the forms.
+
+An identifier should start with a letter or a digit: a character such as `*` or
+`#` at its start can be read as a mark of Markdown.
 
 ## Development
 
