@@ -207,6 +207,7 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 * In text without comment markers a problem of form after a line break is not seen, as before (SRD-001, FR-5).
 * The words after a point can look like another one: `ADR-1, §2 row order` and `§2: row order` are a missing comma. The author adds a comma or changes the words.
 * A version in a revision history is an error like any other (SAD-001, §4).
+* After a problem of form the address of a link is read again: in `[ADR-01](ADR-01.md) v.1` it is one more mention of the document, in the same line.
 
 ---
 
@@ -250,4 +251,15 @@ None.
 
 ## 9. Implementation Summary
 
-Filled after the landing.
+| Commit | What it does |
+| :--- | :--- |
+| `2cd125b` | docs: decide references between documents and SRD-003 |
+| `bd4df9b` | feat: ignore Markdown marks and report every missing comma |
+| `d178243` | docs: write references between documents without a version |
+| `4cac377` | feat: check the references of living documents |
+| `b55d6d3` | feat: state the requirements for documents |
+| `a774143` | feat: list the points without a reference |
+
+Results of 2026-12-28: `make check` passes; every function is covered to at least 80 %. In a new repository the script with a document in `living` reports a version, a missing comma, an appendix with a number and a changed row.
+
+What the checks of the milestones changed in this document: the requirements for documents and the problem No letter (§3.2, item 5); the comparison of versions next to marks was dropped (§4.1); the forms of a scope and the texts of its errors (§3.5, §3.6).
