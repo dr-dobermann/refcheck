@@ -306,9 +306,12 @@ func TestHelp_SRD001_T8(t *testing.T) {
 	help = strings.Join(strings.Fields(help), " ")
 
 	for _, want := range []string{
-		"Usage: refcheck [-v] [-id <form>] [-section <form>] [-old <file>] [-new <file>] [--] [<file>...] ",
+		"Usage: refcheck [-v] [-id <form>] [-section <form>] [-old <file>] [-new <file>] [-unreferenced <scope>] [--] [<file>...] ",
 		"-old <file> the old version of the document",
 		"-new <file> the new version of the document; without it the document is removed, and every reference to it is wrong",
+		"-unreferenced <scope> after the reports, list the points of the new version that no file refers to; " +
+			"the exit code does not depend on them. A scope is sections, items, rows or points, which means all three; " +
+			"with a section and a comma before it, only those inside the section: '§1, rows', 'Appendix A, items' -v ",
 		"-v also name the files without findings and count all the files",
 		"-id <form> the regular expression of a document identifier, by default (?:SAD|ADR)-[0-9]+(?:\\.[0-9]+)* ",
 		"-section <form> the regular expression of a section number, by default [0-9]+[a-z]?(?:\\.[0-9]+[a-z]?)* ",

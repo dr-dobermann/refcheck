@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // The default forms (SRD-002, §3.1).
@@ -122,6 +123,32 @@ func (f *Forms) headingNumber(heading string) string {
 	}
 
 	return ""
+}
+
+// sectionNumber returns the notation of a section without the sign "§" if the
+// whole text is one, such as "§1" or "Appendix A.2", or an empty string.
+func (f *Forms) sectionNumber(text string) string {
+	number, ok := strings.CutPrefix(text, "§")
+	if !ok {
+		letter, ok := strings.CutPrefix(text, appendix)
+		if !ok || letter == "" || !isLetter(letter[0]) {
+			return ""
+		}
+
+		if len(letter) == 1 {
+			return text
+		}
+
+		if number, ok = strings.CutPrefix(letter[1:], "."); !ok {
+			return ""
+		}
+	}
+
+	if n := f.SectionLength([]byte(number)); n == 0 || n < len(number) {
+		return ""
+	}
+
+	return strings.TrimPrefix(text, "§")
 }
 
 // isLetter tells whether the character can name an appendix.

@@ -48,6 +48,12 @@ func Parse(src []byte, forms *Forms) (*Document, error) {
 
 	p.doc.points = p.points()
 
+	for _, piece := range p.pieces {
+		if piece.place != nil {
+			p.doc.locations = append(p.doc.locations, location{place: *piece.place, within: piece.within})
+		}
+	}
+
 	return p.doc, nil
 }
 

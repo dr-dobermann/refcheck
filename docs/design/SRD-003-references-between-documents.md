@@ -96,10 +96,10 @@ If the file given with `-new` is also one of the checked files, a reference to t
    * `<section>` is the notation of a section, `§1` or `Appendix A.2`, by the form of the run. Without it the scope is the whole document.
    * `<kind>` is `sections`, `items`, `rows` or `points`, which means all three.
 
-   Any number of spaces may stand around the comma. Examples: `§1, rows`, `points`.
+   The last comma ends the section. Any number of spaces may stand around it, and none anywhere else outside the notation. Examples: `§1, rows`, `points`.
 2. The scope has the points of the kind that stand inside the section at any depth, in the order of the document. The section itself is not one of them.
 3. A point has a reference if a file has a well-formed one to exactly this point.
-4. What cannot be named (SAD-001, §3.1, item 5) is listed always, once for each number or name, at its first place: an item or a row if its kind is in the scope, a section with a repeated number for every kind, since its items and rows cannot be named either. Those are not listed one by one. A section inside it has its own number and is treated as any other.
+4. What cannot be named (SAD-001, §3.1, item 5) is listed always, once for each number or name, at its first place in the scope: an item or a row if its kind is in the scope, a section with a repeated number for every kind, since its items and rows cannot be named either. Those are not listed one by one. A section inside it has its own number and is treated as any other.
 5. A section of the scope that the new version does not have or that is ambiguous ends the utility with the code 2 before it reads any file. So does a scope that has nothing to list or to refer to, as `§1, items` for a section without items: the empty output would look as if every point had a reference. The messages are in §3.6.
 6. If a file could not be checked, there is no list, and stderr has the line `refcheck: the points without a reference are not listed: <n> of <m> files could not be checked`.
 7. Without files every point of the scope is listed.
@@ -119,6 +119,15 @@ The errors of the scope (§3.5, item 5) go to stderr:
 | The section is missing | `refcheck: ADR-01, §9: no such section` |
 | The section is ambiguous | `refcheck: ADR-01, §3: the place is ambiguous, refer to the document` |
 | Nothing of the kind | `refcheck: nothing to list in ADR-01: §1, items`, with the scope as it is given |
+
+The wrong arguments of the option go to stderr with the help, as `refcheck: ` and:
+
+| Case | Text |
+| :--- | :--- |
+| Wrong section | `ParseScope: invalid scope "§x, rows": no section before the comma` |
+| Wrong kind | `ParseScope: invalid scope "row": the kind is not sections, items, rows or points` |
+| No new version | `-unreferenced needs -new`; without any version `neither -old nor -new is given` |
+| Empty value, given twice | As for the other options |
 
 The list stands after the last report and before the line with the numbers of files, and ends with an empty line if it is not empty.
 
@@ -163,10 +172,10 @@ SRD-001 and SRD-002 have landed and are not edited. This document replaces these
 
 | Package | Change |
 | :--- | :--- |
-| `internal/design` | `ParseScope(text, forms) (Scope, error)`. `Document.Scope(scope) ([]Listed, error)`: the places of the scope in order, each with whether it is ambiguous; the errors are those of §3.5, item 5. |
+| `internal/design` | `ParseScope(text, forms) (Scope, error)`. `Document.List(scope) ([]Listed, error)`: the places of the scope in order, each with whether it is ambiguous. |
 | `internal/reference` | The reading of §3.1 to §3.3. The new problem `NoLetter`. |
-| `internal/criteria` | `Change.Affects` receives whether the reference stands in the new version itself. `Unreferenced(refs)` gives the lines of the list. |
-| `internal/check` | With a scope it collects the places that the files refer to, and prints the list after the last file. It tells the criteria whether a file is the new version itself. |
+| `internal/criteria` | `Change.Affects` receives whether the reference stands in the new version itself. `Criteria.List(scope)` gives a list or an error of §3.5, item 5; the list takes the references of every file and gives the lines. |
+| `internal/check` | It gives the references of every file to the list and prints the list after the last file. It tells the criteria whether a file is the new version itself. |
 | `cmd/refcheck` | The option `-unreferenced` |
 
 ---

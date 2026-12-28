@@ -70,7 +70,7 @@ code=(. ":!$docs" ':!*.md' ':!*.pb.go')
 
 ```text
 refcheck [-v] [-id <form>] [-section <form>] [-old <file>] [-new <file>]
-         [--] [<file>...]
+         [-unreferenced <scope>] [--] [<file>...]
 ```
 
 At least one version is required. With `-new` only, the references are checked.
@@ -112,6 +112,26 @@ A file that cannot be read is named on stderr and does not stop the others.
 | 0 | No wrong references. Changed points do not count as an error. |
 | 1 | There are wrong references. |
 | 2 | Something could not be checked, whatever else is found: a wrong argument, a file that cannot be read. |
+
+### Points without a reference
+
+`-unreferenced` prints, after the reports, the points of the new version that no
+file refers to. So you see which rules have no test, for example:
+
+```sh
+refcheck -unreferenced '§1, rows' -new docs/ADR-01.md tests/*.go
+```
+
+```text
+ADR-01, §1, row R-2: no reference
+```
+
+The scope is `sections`, `items`, `rows` or `points`, which means all three. A
+section before it limits the list to the points inside: `§1, rows`,
+`Appendix A.2, items`. A reference to a section does not count for the points
+inside it. Points with a repeated number or name are listed too: no reference can name
+them. The list does not change the exit code. If a file could not be checked,
+there is no list.
 
 ## References
 

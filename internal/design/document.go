@@ -29,6 +29,8 @@ type Document struct {
 	id    string
 	// points are the points that can be named, in document order.
 	points []*point
+	// locations are all sections, items and rows, in document order.
+	locations []location
 }
 
 // section holds the points of the sections with one number. If count is more
