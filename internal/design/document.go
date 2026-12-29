@@ -29,6 +29,11 @@ type Document struct {
 	id    string
 	// points are the points that can be named, in document order.
 	points []*point
+	// locations are all sections, items and rows, in document order.
+	locations []location
+	// titleLine is the line of the identifier in the title, from 1, or 0 if the
+	// source writes the identifier in another way than it is rendered.
+	titleLine int
 }
 
 // section holds the points of the sections with one number. If count is more
@@ -48,6 +53,17 @@ func (d *Document) ID() string {
 	}
 
 	return d.id
+}
+
+// TitleLine returns the line of the title that has the identifier, from 1. It is
+// 0 for a nil document and for a title that does not start with the identifier as
+// it is rendered: "ADR\-1: A".
+func (d *Document) TitleLine() int {
+	if d == nil {
+		return 0
+	}
+
+	return d.titleLine
 }
 
 // Find tells whether the place names a point of the document. Every place in

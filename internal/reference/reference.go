@@ -38,6 +38,8 @@ const (
 	NoNumber
 	// NoSection means that an item or a row has no section right before it.
 	NoSection
+	// NoLetter means that a number instead of a letter follows "Appendix".
+	NoLetter
 )
 
 // Reference is a mention of a document or of one point of it.

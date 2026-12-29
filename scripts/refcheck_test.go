@@ -23,7 +23,8 @@ func TestMain(m *testing.M) {
 	}
 
 	tools = dir
-	build := exec.Command("go", "build", "-o", filepath.Join(dir, "refcheck"), "../cmd/refcheck")
+	// The variables of git can name another repository: the build must not ask it.
+	build := exec.Command("go", "build", "-buildvcs=false", "-o", filepath.Join(dir, "refcheck"), "../cmd/refcheck")
 	build.Stderr = os.Stderr
 
 	code := 1
@@ -443,4 +444,16 @@ func TestNoRepository_SRD001_T2(t *testing.T) {
 	assert.Equal(t, 2, cmd.ProcessState.ExitCode())
 	assert.Empty(t, out.String())
 	assert.Contains(t, errs.String(), "not a git repository")
+}
+
+// A name of a document may have a tab.
+func TestTabInName_SRD001_T2(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.write("docs/design/a\tb\tc.md", one, "a.go", "// ADR-1, §1\n")
+	r.commit()
+	r.passes(0, "")
+	r.write("docs/design/a\tb\tc.md", oneNew)
+	r.passes(0, changed+"  a.go:1\n\n")
 }

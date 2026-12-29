@@ -1,7 +1,6 @@
 package reference
 
 import (
-	"bytes"
 	"math"
 	"strconv"
 
@@ -9,7 +8,7 @@ import (
 )
 
 // parser reads one reference by the grammar of SRD-001, §3.3, as SRD-002, §3.3
-// changes it.
+// and SRD-003, §3.1 and §3.2 change it.
 type parser struct {
 	forms *design.Forms
 	rows  RowNames
@@ -24,18 +23,20 @@ type parser struct {
 
 // parse reads the reference after its identifier.
 func (p *parser) parse() {
-	if p.version() || p.missingComma() {
+	if p.version() {
 		return
 	}
 
-	next, ok := p.at.literal(",")
+	next, ok := p.at.token(",")
 	if ok {
 		next, _ = next.spaces()
 		ok = p.place(next)
 	}
 
 	if !ok {
-		p.add(nil)
+		if !p.missingComma(nil) {
+			p.add(nil)
+		}
 
 		return
 	}
@@ -43,11 +44,24 @@ func (p *parser) parse() {
 	for more := true; more; {
 		more = !p.done && p.nextPlace()
 	}
+
+	if !p.done {
+		p.missingComma(p.last())
+	}
 }
 
 // add adds a reference to the place, or to the document if the place is nil.
 func (p *parser) add(place *design.Place) {
 	p.found = append(p.found, Reference{ID: p.id, Line: p.line, Place: place})
+}
+
+// last returns the last point found, or nil if there is none.
+func (p *parser) last() *design.Place {
+	if len(p.found) == 0 {
+		return nil
+	}
+
+	return p.found[len(p.found)-1].Place
 }
 
 // fail replaces everything found in the reference with the problem.
@@ -58,19 +72,11 @@ func (p *parser) fail(problem Problem, place *design.Place) {
 	}
 }
 
-// version reports a version right after the identifier.
+// version reports a version after the identifier, whatever joins them (SRD-003,
+// §3.3). After a break without a marker the text may be code.
 func (p *parser) version() bool {
-	next, _ := p.at.literal(",")
-	next, _ = next.spaces()
-	next, _ = next.literal("(")
-
-	next, ok := next.literal("v")
-	if !ok {
-		return false
-	}
-
-	next, _ = next.literal(".")
-	if _, ok = next.digits(); !ok || next.bare {
+	next := p.at.gap()
+	if next.bare || !next.atEdition() {
 		return false
 	}
 
@@ -79,21 +85,16 @@ func (p *parser) version() bool {
 	return true
 }
 
-// missingComma reports a section right after the identifier. The section sign
-// is enough: without a number it is an unfinished place, not an explanation.
-func (p *parser) missingComma() bool {
-	next, _ := p.at.spaces()
-
-	end, ok := next.sign()
-	if !ok {
-		_, end, ok = p.section(next)
-	}
-
-	if !ok || end.bare {
+// missingComma reports a point that something else than a separator joins to the
+// text before it (SRD-003, §3.2). The section sign is enough: without a number it
+// is an unfinished place, not an explanation.
+func (p *parser) missingComma(last *design.Place) bool {
+	next := p.at.gap()
+	if end, ok := p.point(next); !ok || end.bare || p.atID(next) {
 		return false
 	}
 
-	p.fail(MissingComma, nil)
+	p.fail(MissingComma, last)
 
 	return true
 }
@@ -101,7 +102,7 @@ func (p *parser) missingComma() bool {
 // nextPlace reads a separator and the place after it.
 func (p *parser) nextPlace() bool {
 	for _, separator := range []string{",", ";"} {
-		if next, ok := p.at.literal(separator); ok {
+		if next, ok := p.at.token(separator); ok {
 			next, _ = next.spaces()
 			if p.place(next) {
 				return true
@@ -131,7 +132,7 @@ func (p *parser) place(c cursor) bool {
 		return true
 	}
 
-	if next, comma := end.literal(","); comma {
+	if next, comma := end.token(","); comma {
 		next, _ = next.spaces()
 		if p.items(next, number) || p.row(next, number) {
 			return true
@@ -143,7 +144,7 @@ func (p *parser) place(c cursor) bool {
 	return true
 }
 
-// unfinished reports a sign without a number, and an item or a row without a
+// unfinished reports a sign without a number, an appendix without a letter, and an item or a row without a
 // section. After a break without a marker the text may be code.
 func (p *parser) unfinished(c cursor) bool {
 	if c.bare {
@@ -153,24 +154,23 @@ func (p *parser) unfinished(c cursor) bool {
 	problem := NoSection
 	if _, ok := c.sign(); ok {
 		problem = NoNumber
-	} else if !atInner(c) {
+	} else if _, ok := numberedAppendix(c); ok {
+		problem = NoLetter
+	} else if _, ok := inner(c); !ok {
 		return false
 	}
 
-	var last *design.Place
-	if len(p.found) > 0 {
-		last = p.found[len(p.found)-1].Place
-	}
-
-	p.fail(problem, last)
+	p.fail(problem, p.last())
 
 	return true
 }
 
 // problemAfter returns the problem that stands right after a section or an item.
 func (p *parser) problemAfter(c cursor) Problem {
+	split, part := c.part()
+
 	switch {
-	case c.attached():
+	case c.marks().attached(), split && part:
 		return Attached
 	case p.isRange(c):
 		return Range
@@ -184,8 +184,10 @@ func (p *parser) problemAfter(c cursor) Problem {
 // problemAfterRow returns the problem that stands right after the name of a row.
 // A dash and a number may belong to another name: "row Gate-2".
 func (p *parser) problemAfterRow(c cursor) Problem {
+	next, _ := afterDash(c)
+
 	switch {
-	case p.isRange(c) && p.atPoint(afterDash(c)):
+	case p.isRange(c) && p.atPoint(next):
 		return Range
 	case p.isSlash(c):
 		return Slash
@@ -212,7 +214,7 @@ func (p *parser) items(c cursor, number string) bool {
 		if complete {
 			// After a break without a marker the digit may be code.
 			if !next.bare {
-				p.fail(ItemList, p.found[len(p.found)-1].Place)
+				p.fail(ItemList, p.last())
 			}
 
 			break
@@ -243,10 +245,8 @@ func (p *parser) item(c cursor, number string) bool {
 
 	problem := p.problemAfter(end)
 
-	if inner, period := end.literal("."); period {
-		if _, nested := inner.digits(); nested {
-			problem = NestedItem
-		}
+	if _, nested := end.part(); nested {
+		problem = NestedItem
 	}
 
 	if problem != None {
@@ -266,7 +266,8 @@ func (p *parser) row(c cursor, number string) bool {
 		return false
 	}
 
-	start, ok := word.spaces()
+	// The marks right before the name are compared with it.
+	start, ok := word.marks().plainSpaces()
 	if !ok {
 		return false
 	}
@@ -292,29 +293,6 @@ func (p *parser) row(c cursor, number string) bool {
 	}
 
 	return true
-}
-
-// rowName reads the name of a row. A space of the name matches any spaces of
-// the text, a line break included.
-func rowName(c cursor, name string) (cursor, bool) {
-	for _, r := range name {
-		var ok bool
-
-		switch r {
-		case ' ':
-			c, ok = c.spaces()
-		case '§':
-			c, ok = c.sign()
-		default:
-			c, ok = c.literal(string(r))
-		}
-
-		if !ok {
-			return c, false
-		}
-	}
-
-	return c, !c.attached()
 }
 
 // section reads a section and returns its number without the sign.
@@ -369,26 +347,24 @@ func itemWord(c cursor) (next cursor, many, ok bool) {
 	return next, many, ok
 }
 
-// atInner tells whether an item with a number or a row stands at the cursor.
-func atInner(c cursor) bool {
+// inner reads the mark of an item, with its number, or of a row.
+func inner(c cursor) (cursor, bool) {
 	if number, _, ok := itemWord(c); ok {
-		_, ok = number.digits()
-
-		return ok
+		return number.digits()
 	}
 
 	word, ok := c.literal("row")
-	if ok {
-		_, ok = word.spaces()
+	if !ok {
+		return c, false
 	}
 
-	return ok
+	return word.spaces()
 }
 
 // nextItem reads the separator before one more number of an item. The number
 // after "and" is the last one of the list.
 func nextItem(c cursor) (next cursor, last, ok bool) {
-	if next, ok = c.literal(","); ok {
+	if next, ok = c.token(","); ok {
 		next, _ = next.spaces()
 		if _, ok = next.digits(); ok {
 			return next, false, true
@@ -405,7 +381,7 @@ func nextItem(c cursor) (next cursor, last, ok bool) {
 // and reads the word "and" with the spaces around it and an optional comma
 // before it.
 func and(c cursor) (cursor, bool) {
-	next, _ := c.literal(",")
+	next, _ := c.token(",")
 
 	next, ok := next.spaces()
 	if !ok {
@@ -423,7 +399,7 @@ func and(c cursor) (cursor, bool) {
 // alone has no spaces around the dash: in "§3 - 4 attempts" the text after the
 // dash is an explanation.
 func (p *parser) isRange(c cursor) bool {
-	next := afterDash(c)
+	next, spaced := afterDash(c)
 	if next.pos == c.pos || c.bare || p.atID(next) {
 		return false
 	}
@@ -432,27 +408,29 @@ func (p *parser) isRange(c cursor) bool {
 		return true
 	}
 
-	spaced := bytes.ContainsAny(c.src[c.pos:next.pos], " \t")
-
 	return !spaced && p.atNumber(next)
 }
 
-// afterDash returns the cursor after a dash and the spaces around it, or the same
-// cursor if there is no dash.
-func afterDash(c cursor) cursor {
+// afterDash returns the cursor after a dash and the spaces and marks around it, or
+// the same cursor if there is no dash. It tells whether there was a space.
+func afterDash(c cursor) (next cursor, spaced bool) {
+	start, before := c.loose()
+
 	for _, dash := range []string{"-", "–"} {
-		if next, ok := c.blanks().literal(dash); ok {
-			return next.blanks()
+		if end, ok := start.literal(dash); ok {
+			next, spaced = end.loose()
+
+			return next, before || spaced
 		}
 	}
 
-	return c
+	return c, false
 }
 
 // isSlash tells whether a slash and a point or a number follow a point.
 func (p *parser) isSlash(c cursor) bool {
-	next, ok := c.blanks().literal("/")
-	next = next.blanks()
+	next, ok := c.slash()
+	next, _ = next.loose()
 
 	return ok && !c.bare && !p.atID(next) && (p.atPoint(next) || p.atNumber(next))
 }
@@ -467,10 +445,42 @@ func (p *parser) atID(c cursor) bool {
 
 // atPoint tells whether a mark of a point stands at the cursor (SRD-002, §3.3).
 func (p *parser) atPoint(c cursor) bool {
-	_, signed := c.sign()
-	_, _, section := p.section(c)
+	_, ok := p.point(c)
 
-	return signed || section || atInner(c)
+	return ok
+}
+
+// point reads a mark of a point.
+func (p *parser) point(c cursor) (cursor, bool) {
+	if end, ok := c.sign(); ok {
+		return end, true
+	}
+
+	if _, end, ok := p.section(c); ok {
+		return end, true
+	}
+
+	if end, ok := numberedAppendix(c); ok {
+		return end, true
+	}
+
+	return inner(c)
+}
+
+// numberedAppendix reads "Appendix 1": an appendix has a letter. After a break
+// without a marker the number may be code.
+func numberedAppendix(c cursor) (cursor, bool) {
+	word, ok := c.literal("Appendix")
+	if !ok {
+		return c, false
+	}
+
+	number, ok := word.spaces()
+	if !ok || number.bare {
+		return c, false
+	}
+
+	return number.digits()
 }
 
 // atNumber tells whether the number of an item or of a section without its sign

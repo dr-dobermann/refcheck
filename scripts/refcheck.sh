@@ -24,6 +24,10 @@ not_docs=(":!$docs/ru")
 # Markdown refers to documents with a version, which is an error in code.
 # The tests of the utility are full of invented identifiers.
 code=(. ":!$docs" ':!*.md' ':!*_test.go')
+# Documents that are still edited, such as "$docs/ADR-*.md": their references are
+# checked together with the code. Leave out those that are not edited after
+# their landing. The documents of the utility name invented ones in examples.
+living=()
 
 set -Eeuo pipefail
 # The order of the output and the letters around an identifier depend on the
@@ -105,8 +109,9 @@ index() {
 
 # paths <index> <identifier> prints the paths of the documents.
 paths() {
-  # The empty string makes awk compare texts: 1.0 is not 1.00.
-  id=$2 awk -F '\t' '$1 "" == ENVIRON["id"] { print $2 }' "$1"
+  # The empty string makes awk compare texts: 1.0 is not 1.00. A path may have
+  # tabs of its own.
+  id=$2 awk -F '\t' '$1 "" == ENVIRON["id"] { print substr($0, length($1) + 2) }' "$1"
 }
 
 base=$(git merge-base "${1:-master}" HEAD) || {
@@ -127,12 +132,21 @@ index "$tmp/new.list" "" >"$tmp/new.ids"
 
 status=0
 
-# Every identifier in the code as "path NUL line NUL identifier". There are two
-# searches, since --untracked leaves out a tracked file that .gitignore names.
-git_list "$tmp/found" grep -znoIP -e "$identifier" -- "${code[@]}"
-git_list "$tmp/found" grep -znoIP --untracked -e "$identifier" -- "${code[@]}"
-git_list "$tmp/attached" grep -znoIP -e "$attached" -- "${code[@]}"
-git_list "$tmp/attached" grep -znoIP --untracked -e "$attached" -- "${code[@]}"
+# search <pathspec>... finds every identifier in the files as "path NUL line NUL
+# identifier". There are two searches, since --untracked leaves out a tracked file
+# that .gitignore names.
+: >"$tmp/found"
+: >"$tmp/attached"
+search() {
+  # Without a pathspec git would search every file.
+  (($# > 0)) || return 0
+  git_list "$tmp/found" grep -znoIP -e "$identifier" -- "$@"
+  git_list "$tmp/found" grep -znoIP --untracked -e "$identifier" -- "$@"
+  git_list "$tmp/attached" grep -znoIP -e "$attached" -- "$@"
+  git_list "$tmp/attached" grep -znoIP --untracked -e "$attached" -- "$@"
+}
+search "${code[@]}"
+search "${living[@]}"
 
 cut -f 1 "$tmp/old.ids" "$tmp/new.ids" | sort -u >"$tmp/ids"
 # The files with references to a document are listed in a file with its number:

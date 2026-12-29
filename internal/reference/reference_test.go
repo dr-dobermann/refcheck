@@ -36,7 +36,7 @@ func rowsOf(id, section string) []string {
 var problems = map[Problem]string{
 	Version: "version", Range: "range", ItemList: "item list",
 	MissingComma: "missing comma", Attached: "attached", NestedItem: "nested item",
-	Slash: "slash", NoNumber: "no number", NoSection: "no section",
+	Slash: "slash", NoNumber: "no number", NoSection: "no section", NoLetter: "no letter",
 }
 
 // find returns the references in a short form: "ADR-1, §3, item 4", with the

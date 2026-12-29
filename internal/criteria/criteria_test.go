@@ -89,7 +89,7 @@ func messages(t *testing.T, code, before, after string) []string {
 
 	c := read(t, before, after)
 
-	refs, err := c.References([]byte(code))
+	refs, err := c.References([]byte(code), false)
 	require.NoError(t, err)
 
 	found := []string{}
@@ -128,7 +128,7 @@ func TestMessages_SRD001_T7(t *testing.T) {
 		"ADR-1, §1-2":               "ADR-1, §1: a range is not allowed, name every point",
 		"ADR-1, §1, items 1-2":      "ADR-1, §1, item 1: a range is not allowed, name every point",
 		"ADR-1, §1, item 1, 2":      `ADR-1, §1, item 1: write several items as "items 1 and 2"`,
-		"ADR-1 §1":                  "ADR-1: a comma is required before the place",
+		"ADR-1 §1":                  "ADR-1: a comma is required right before the place",
 		"ADR-1, §1.9":               "ADR-1, §1.9: no such section",
 		"ADR-1, Appendix B":         "ADR-1, Appendix B: no such section",
 		"ADR-1, §1, item 9":         "ADR-1, §1, item 9: no such item",
@@ -144,6 +144,10 @@ func TestMessages_SRD001_T7(t *testing.T) {
 		before := strings.Replace(retries, "| Gate | a |", "| Gate | a |\n| Gate G0 | b |", 1)
 		assert.Equal(t, []string{want}, messages(t, code, before, retries), code)
 	}
+}
+
+func TestAppendixNumber_SRD003_T3(t *testing.T) {
+	assert.Equal(t, []string{`ADR-1: a letter is required right after "Appendix"`}, messages(t, "// ADR-1, Appendix 1", "", retries))
 }
 
 func TestOrderOfConditions_SRD001_T7(t *testing.T) {
@@ -259,7 +263,9 @@ func TestChanges_SRD001_T3(t *testing.T) {
 		for text, want := range affected {
 			refs, err := reference.Find([]byte(text), forms, func(string, string) []string { return nil })
 			require.NoError(t, err)
-			assert.Equal(t, want[i], change.Affects(refs[0]), "%s: %s", change.Point, text)
+			assert.Equal(t, want[i], change.Affects(refs[0], false), "%s: %s", change.Point, text)
+			// In the document itself its name is affected by nothing (SRD-003, §3.4).
+			assert.Equal(t, want[i] && text != "ADR-1", change.Affects(refs[0], true), "%s: %s", change.Point, text)
 		}
 
 		assert.Equal(t, texts[i], Change{Point: change.Point, Old: change.Old, New: change.New, Removed: change.Removed})
@@ -300,8 +306,32 @@ func TestInvalidParameters_SRD001_T9(t *testing.T) {
 	_, err = c.Problem(reference.Reference{ID: "ADR-1"})
 	assert.EqualError(t, err, "Criteria.Problem: nil criteria")
 
-	_, err = c.References(nil)
+	_, err = c.References(nil, false)
 	assert.EqualError(t, err, "Criteria.References: nil criteria")
 	assert.Nil(t, c.Changes())
 	assert.Nil(t, c.RowNames("ADR-1", "1"))
+}
+
+// In the new version itself the identifier of the title is no reference.
+func TestTitle_SRD003_T5(t *testing.T) {
+	const text = "See ADR-1.\n\nADR-2: x\n\n# ADR-1: V2 of ADR-1\n"
+
+	c := read(t, "", text)
+
+	for own, want := range map[bool][]int{true: {1, 3, 5}, false: {1, 3, 5, 5}} {
+		refs, err := c.References([]byte(text), own)
+		require.NoError(t, err)
+
+		lines := make([]int, 0, len(refs))
+		for _, ref := range refs {
+			lines = append(lines, ref.Line)
+		}
+
+		assert.Equal(t, want, lines)
+	}
+
+	// The text has changed since the document was read.
+	refs, err := c.References([]byte("ADR-1"), true)
+	require.NoError(t, err)
+	assert.Len(t, refs, 1)
 }

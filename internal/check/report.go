@@ -17,6 +17,8 @@ type report struct {
 	problems []problem
 	// groups are the changes that affect a reference of the file.
 	groups []group
+	// own tells that the file is the new version of the document itself.
+	own bool
 }
 
 // problem is a wrong reference.
@@ -56,7 +58,7 @@ func (r *report) addProblems(rules *criteria.Criteria, refs []reference.Referenc
 // addAffected adds the changes that affect the references.
 func (r *report) addAffected(rules *criteria.Criteria, refs []reference.Reference, name nameFunc) error {
 	for _, change := range rules.Changes() {
-		places, err := affected(change, refs, name)
+		places, err := affected(change, refs, r.own, name)
 		if err != nil {
 			return err
 		}
@@ -70,13 +72,13 @@ func (r *report) addAffected(rules *criteria.Criteria, refs []reference.Referenc
 }
 
 // affected returns the places that the change affects, every line once.
-func affected(change criteria.Change, refs []reference.Reference, name nameFunc) ([]place, error) {
+func affected(change criteria.Change, refs []reference.Reference, own bool, name nameFunc) ([]place, error) {
 	var places []place
 
 	last := 0
 
 	for _, ref := range refs {
-		if ref.Line == last || !change.Affects(ref) {
+		if ref.Line == last || !change.Affects(ref, own) {
 			continue
 		}
 

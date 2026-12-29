@@ -26,6 +26,11 @@ type cursor struct {
 	// bare tells that the reference has crossed a line break after which no
 	// comment marker stands, so the text may be code.
 	bare bool
+	// italic tells that a "_" of the reference has opened italics.
+	italic bool
+	// textAt is the end of the run of mark characters around the cursor, if the
+	// cursor stands before it.
+	textAt int
 }
 
 // rest returns the text from the cursor on.
@@ -75,10 +80,23 @@ func (c cursor) blanks() cursor {
 	return c.move(len(c.rest()) - len(bytes.TrimLeft(c.rest(), " \t")))
 }
 
-// spaces skips spaces and at most one line break with the comment marker of
+// spaces skips what plainSpaces does and the marks on both sides. It returns
+// false if there was no space.
+func (c cursor) spaces() (cursor, bool) {
+	next, spaced := c.loose()
+
+	if after, ok := next.textBreak(); ok {
+		next, _ = after.loose()
+		spaced = true
+	}
+
+	return next, spaced
+}
+
+// plainSpaces skips spaces and at most one line break with the comment marker of
 // the next line (SRD-001, FR-5). It returns false if there was nothing to
 // skip. A break before an empty line is not skipped: the reference ends there.
-func (c cursor) spaces() (cursor, bool) {
+func (c cursor) plainSpaces() (cursor, bool) {
 	inLine := c.blanks()
 
 	next, ok := inLine.lineBreak()
@@ -90,17 +108,20 @@ func (c cursor) spaces() (cursor, bool) {
 }
 
 // lineBreak skips a line break with the indentation and the comment marker of
-// the next line, unless nothing else stands on that line.
+// the next line, unless nothing else stands on that line or it starts with the
+// end of a comment.
 func (c cursor) lineBreak() (cursor, bool) {
-	next, ok := c.literal("\r\n")
+	next, ok := c.nextLine()
 	if !ok {
-		if next, ok = c.literal("\n"); !ok {
-			return c, false
-		}
+		return c, false
 	}
 
-	next = next.blanks()
 	bare := true
+
+	stars := next.move(len(next.rest()) - len(bytes.TrimLeft(next.rest(), "*")))
+	if stars.pos > next.pos && bytes.HasPrefix(stars.rest(), []byte("/")) {
+		return c, false
+	}
 
 	for _, m := range markers {
 		if bytes.HasPrefix(next.rest(), m) {
@@ -118,6 +139,18 @@ func (c cursor) lineBreak() (cursor, bool) {
 	next.bare = c.bare || bare
 
 	return next, true
+}
+
+// nextLine skips a line break with the indentation of the next line.
+func (c cursor) nextLine() (cursor, bool) {
+	next, ok := c.literal("\r\n")
+	if !ok {
+		if next, ok = c.literal("\n"); !ok {
+			return c, false
+		}
+	}
+
+	return next.blanks(), true
 }
 
 // line returns the text up to the end of the current line without the spaces

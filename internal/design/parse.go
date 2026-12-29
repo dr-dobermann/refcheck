@@ -1,6 +1,7 @@
 package design
 
 import (
+	"bytes"
 	"errors"
 
 	"github.com/yuin/goldmark"
@@ -9,6 +10,10 @@ import (
 	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
 )
+
+// titleMarks are the marks of Markdown that can stand before the identifier in
+// the title. After "_" no reference is found, so it is not one of them.
+const titleMarks = "*`["
 
 // Parse reads the points of a Markdown file. It returns ErrNotDocument if the
 // first heading has no identifier with a colon. Empty content is valid and is not
@@ -35,9 +40,21 @@ func Parse(src []byte, forms *Forms) (*Document, error) {
 		return nil, ErrNotDocument
 	}
 
+	// A heading with an identifier has at least one line. If the source does not
+	// start with the identifier as it is rendered ("ADR\-1"), no reference is found
+	// there, and the first one of the line is a real one.
+	// The form of an identifier may start with a mark itself ("*1").
+	titleLine := 0
+	start := node.Lines().At(0).Start
+
+	if title := src[start:]; bytes.HasPrefix(title, []byte(id)) ||
+		bytes.HasPrefix(bytes.TrimLeft(title, titleMarks), []byte(id)) {
+		titleLine = 1 + bytes.Count(src[:start], []byte("\n"))
+	}
+
 	p := parser{
 		src: src,
-		doc: &Document{id: id, forms: forms, sections: map[string]*section{}},
+		doc: &Document{id: id, titleLine: titleLine, forms: forms, sections: map[string]*section{}},
 	}
 
 	// Only children of the root are points: a list or a table inside another
@@ -47,6 +64,12 @@ func Parse(src []byte, forms *Forms) (*Document, error) {
 	}
 
 	p.doc.points = p.points()
+
+	for _, piece := range p.pieces {
+		if piece.place != nil {
+			p.doc.locations = append(p.doc.locations, location{place: *piece.place, within: piece.within})
+		}
+	}
 
 	return p.doc, nil
 }
