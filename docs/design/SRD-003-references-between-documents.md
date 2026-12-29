@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document ID | SRD-003 |
-| Status | Draft |
+| Status | Accepted |
 | Date | 2026-12-28 |
 | Owner | Ruslan Gabitov |
 | Implements | SAD-001, §1, items 8 and 9; §3.1, items 4, 10 and 11; §3.2, item 5; §3.3, item 5; §3.4, item 8 |
